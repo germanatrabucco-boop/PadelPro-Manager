@@ -21,6 +21,62 @@
         }
       },
       "required": ["name", "email", "type"]
+    },
+    "Club": {
+      "title": "Club",
+      "description": "Represents a Padel club's profile and settings.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "The name of the club."
+        },
+        "address": {
+          "type": "string",
+          "description": "The physical address of the club."
+        },
+        "phone": {
+          "type": "string",
+          "description": "The contact phone number for the club."
+        },
+        "logoUrl": {
+          "type": "string",
+          "format": "uri",
+          "description": "URL of the club's logo."
+        },
+        "courts": {
+          "type": "array",
+          "description": "A list of courts available at the club.",
+          "items": {
+            "$ref": "#/entities/Court"
+          }
+        }
+      },
+      "required": ["name"]
+    },
+    "Court": {
+      "title": "Court",
+      "description": "Represents a single Padel court.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "The name or number of the court."
+        },
+        "location": {
+          "type": "string",
+          "description": "The location of the court within the club."
+        },
+        "features": {
+          "type": "array",
+          "description": "Special features of the court.",
+          "items": {
+            "type": "string",
+            "enum": ["Cristal", "Iluminada", "Muro", "Sin Luz"]
+          }
+        }
+      },
+      "required": ["name"]
     }
   },
   "auth": {
@@ -32,6 +88,12 @@
         "$ref": "#/entities/User"
       },
       "description": "Stores user profile information."
+    },
+    "/clubs/{clubId}": {
+      "schema": {
+        "$ref": "#/entities/Club"
+      },
+      "description": "Stores the settings and profile for each club."
     }
   }
 }
