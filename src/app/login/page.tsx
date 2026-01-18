@@ -2,23 +2,22 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import Image from "next/image";
+import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Icons } from "@/components/icons";
-import { Loader2 } from "lucide-react";
+import { Eye, EyeOff, Loader2 } from "lucide-react";
+import { Checkbox } from "@/components/ui/checkbox";
+import { PlaceHolderImages } from "@/lib/placeholder-images";
 
 export default function LoginPage() {
   const router = useRouter();
   const [isLoading, setIsLoading] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+
+  const loginImage = PlaceHolderImages.find((img) => img.id === "login-bg");
 
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -31,48 +30,107 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-secondary/40 p-4">
-      <Card className="w-full max-w-sm shadow-2xl">
-        <CardHeader className="text-center">
-          <div className="mb-4 flex justify-center">
-            <Icons.logo className="h-12 w-12 text-primary" />
+    <div className="w-full min-h-screen lg:grid lg:grid-cols-2">
+      <div className="relative hidden lg:flex flex-col justify-between p-12 bg-gray-900 text-white">
+        {loginImage && (
+          <Image
+            src={loginImage.imageUrl}
+            alt={loginImage.description}
+            fill
+            className="object-cover opacity-30"
+            data-ai-hint={loginImage.imageHint}
+          />
+        )}
+        <div className="relative z-10 flex items-center gap-2">
+          <Icons.logo className="h-8 w-8 text-primary" />
+          <span className="text-lg font-semibold">PADELPRO MANAGER</span>
+        </div>
+        <div className="relative z-10 mt-auto">
+          <h1 className="text-5xl font-bold">
+            Gestión profesional
+            <br />
+            <span className="text-primary">para tu club</span>
+          </h1>
+          <p className="mt-4 text-lg text-gray-300">
+            Optimiza tus canchas, gestiona torneos y fideliza a tus jugadores
+            con la herramienta más avanzada del mercado.
+          </p>
+        </div>
+        <div className="relative z-10 mt-12 flex items-center gap-2">
+            <span className="h-1.5 w-10 rounded-full bg-primary"></span>
+            <span className="h-1.5 w-4 rounded-full bg-gray-600"></span>
+            <span className="h-1.5 w-4 rounded-full bg-gray-600"></span>
+        </div>
+      </div>
+      <div className="flex items-center justify-center p-6 py-12 sm:p-12">
+        <div className="w-full max-w-sm">
+          <div className="text-center mb-8 lg:hidden">
+             <div className="mb-4 flex justify-center">
+                <Icons.logo className="h-10 w-10 text-primary" />
+            </div>
+            <h1 className="text-2xl font-bold">PadelPro Manager</h1>
           </div>
-          <CardTitle className="text-2xl font-bold">PadelPro Manager</CardTitle>
-          <CardDescription>
-            Enter your credentials to access the admin panel
-          </CardDescription>
-        </CardHeader>
-        <form onSubmit={handleSubmit}>
-          <CardContent className="space-y-4">
+          <div className="mb-6 text-left">
+            <h2 className="text-3xl font-bold">Iniciar Sesión</h2>
+            <p className="text-muted-foreground">
+              Ingresa tus credenciales para acceder al panel.
+            </p>
+          </div>
+          <form onSubmit={handleSubmit} className="space-y-6">
             <div className="space-y-2">
-              <Label htmlFor="email">Email</Label>
+              <Label htmlFor="email">Usuario o Email</Label>
               <Input
                 id="email"
                 type="email"
-                placeholder="admin@padelpro.com"
+                placeholder="ejemplo@club.com"
                 required
-                defaultValue="admin@padelpro.com"
+                defaultValue="ejemplo@club.com"
+                className="h-12"
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="password">Password</Label>
-              <Input id="password" type="password" required defaultValue="password" />
+                <div className="flex justify-between items-baseline">
+                    <Label htmlFor="password">Contraseña</Label>
+                    <Link href="#" className="text-sm text-primary hover:underline">
+                        ¿La olvidaste?
+                    </Link>
+                </div>
+              <div className="relative">
+                <Input
+                  id="password"
+                  type={showPassword ? "text" : "password"}
+                  required
+                  defaultValue="password"
+                   className="h-12 pr-10"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  className="absolute inset-y-0 right-0 flex items-center px-3 text-muted-foreground"
+                >
+                  {showPassword ? <EyeOff className="h-5 w-5"/> : <Eye className="h-5 w-5" />}
+                </button>
+              </div>
             </div>
-          </CardContent>
-          <CardFooter className="flex flex-col gap-4">
-            <Button type="submit" className="w-full" disabled={isLoading}>
+             <div className="flex items-center space-x-2">
+              <Checkbox id="remember" />
+              <Label htmlFor="remember" className="font-normal text-muted-foreground">Recordar mi sesión</Label>
+            </div>
+            <Button type="submit" className="w-full h-12 text-base" disabled={isLoading}>
               {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              {isLoading ? "Signing In..." : "Sign In"}
+              {isLoading ? "Iniciando..." : "Entrar al sistema"}
             </Button>
-            <a
-              href="#"
-              className="text-sm text-center text-muted-foreground hover:text-primary transition-colors"
-            >
-              Forgot your password?
-            </a>
-          </CardFooter>
-        </form>
-      </Card>
+          </form>
+           <div className="my-6 flex items-center">
+                <div className="flex-grow border-t border-border"></div>
+                <span className="mx-4 text-sm text-muted-foreground">¿No tienes una cuenta todavía?</span>
+                <div className="flex-grow border-t border-border"></div>
+            </div>
+            <Button variant="outline" className="w-full h-12 text-base">
+                Solicitar Registro para Club
+            </Button>
+        </div>
+      </div>
     </div>
   );
 }
