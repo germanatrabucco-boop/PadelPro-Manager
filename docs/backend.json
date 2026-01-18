@@ -17,10 +17,20 @@
         "type": {
           "type": "string",
           "description": "The type of user.",
-          "enum": ["Club Administrador", "Jugador"]
+          "enum": [
+            "Club Administrador",
+            "Recepción",
+            "Profesor",
+            "Jugador",
+            "Contabilidad"
+          ]
         }
       },
-      "required": ["name", "email", "type"]
+      "required": [
+        "name",
+        "email",
+        "type"
+      ]
     },
     "Club": {
       "title": "Club",
@@ -50,9 +60,46 @@
           "items": {
             "$ref": "#/entities/Court"
           }
+        },
+        "openingHours": {
+          "type": "object",
+          "description": "The club's opening and closing times for each day.",
+          "properties": {
+            "monday": {
+              "$ref": "#/entities/DayHours"
+            },
+            "tuesday": {
+              "$ref": "#/entities/DayHours"
+            },
+            "wednesday": {
+              "$ref": "#/entities/DayHours"
+            },
+            "thursday": {
+              "$ref": "#/entities/DayHours"
+            },
+            "friday": {
+              "$ref": "#/entities/DayHours"
+            },
+            "saturday": {
+              "$ref": "#/entities/DayHours"
+            },
+            "sunday": {
+              "$ref": "#/entities/DayHours"
+            }
+          }
+        },
+        "slotDuration": {
+          "type": "number",
+          "description": "Default duration of a booking slot in minutes.",
+          "enum": [
+            60,
+            90
+          ]
         }
       },
-      "required": ["name"]
+      "required": [
+        "name"
+      ]
     },
     "Court": {
       "title": "Court",
@@ -72,15 +119,99 @@
           "description": "Special features of the court.",
           "items": {
             "type": "string",
-            "enum": ["Cristal", "Iluminada", "Muro", "Sin Luz"]
+            "enum": [
+              "Cristal",
+              "Iluminada",
+              "Muro",
+              "Sin Luz"
+            ]
           }
         }
       },
-      "required": ["name"]
+      "required": [
+        "name"
+      ]
+    },
+    "DayHours": {
+      "title": "DayHours",
+      "description": "Opening and closing times for a single day.",
+      "type": "object",
+      "properties": {
+        "open": {
+          "type": "string",
+          "format": "time",
+          "description": "Opening time, e.g., '09:00'"
+        },
+        "close": {
+          "type": "string",
+          "format": "time",
+          "description": "Closing time, e.g., '22:00'"
+        }
+      }
+    },
+    "Booking": {
+      "title": "Booking",
+      "description": "Represents a court booking made by a user.",
+      "type": "object",
+      "properties": {
+        "courtId": {
+          "type": "string"
+        },
+        "courtName": {
+          "type": "string"
+        },
+        "userId": {
+          "type": "string"
+        },
+        "playerName": {
+          "type": "string"
+        },
+        "date": {
+          "type": "string",
+          "format": "date"
+        },
+        "time": {
+          "type": "string",
+          "format": "time"
+        },
+        "duration": {
+          "type": "number",
+          "description": "Duration in minutes"
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "Player Booking",
+            "Private Class",
+            "Monthly Subscription",
+            "Tournament",
+            "Maintenance"
+          ]
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "Confirmed",
+            "Pending Payment",
+            "Cancelled"
+          ]
+        }
+      },
+      "required": [
+        "courtId",
+        "userId",
+        "date",
+        "time",
+        "duration",
+        "type",
+        "status"
+      ]
     }
   },
   "auth": {
-    "providers": ["email"]
+    "providers": [
+      "email"
+    ]
   },
   "firestore": {
     "/users/{userId}": {
@@ -94,6 +225,12 @@
         "$ref": "#/entities/Club"
       },
       "description": "Stores the settings and profile for each club."
+    },
+    "/bookings/{bookingId}": {
+      "schema": {
+        "$ref": "#/entities/Booking"
+      },
+      "description": "Stores all court bookings."
     }
   }
 }

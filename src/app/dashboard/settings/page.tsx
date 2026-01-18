@@ -41,6 +41,7 @@ import React, { useState, useEffect } from 'react';
 import { useFirestore } from '@/firebase';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
+import { useRouter } from 'next/navigation';
 
 // Type definitions
 type CourtFeature = 'Cristal' | 'Iluminada' | 'Muro' | 'Sin Luz';
@@ -78,6 +79,7 @@ export default function SettingsPage() {
   
   const firestore = useFirestore();
   const { toast } = useToast();
+  const router = useRouter();
 
   useEffect(() => {
     if (!firestore) return;
@@ -113,6 +115,7 @@ export default function SettingsPage() {
       const clubRef = doc(firestore, 'clubs', CLUB_ID);
       await setDoc(clubRef, profile, { merge: true });
       toast({ title: 'Éxito', description: 'La configuración del club se ha guardado.' });
+      router.push('/dashboard/settings/schedule');
     } catch (error) {
       console.error('Error saving club profile:', error);
       toast({ variant: 'destructive', title: 'Error', description: 'No se pudo guardar la configuración.' });

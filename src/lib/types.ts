@@ -1,4 +1,4 @@
-export type UserRole = 'Admin Club' | 'Recepción' | 'Profesor' | 'Jugador' | 'Contabilidad';
+export type UserRole = 'Club Administrador' | 'Recepción' | 'Profesor' | 'Jugador' | 'Contabilidad';
 
 export type Player = {
   id: string;
