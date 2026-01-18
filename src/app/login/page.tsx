@@ -11,20 +11,35 @@ import { Icons } from "@/components/icons";
 import { Eye, EyeOff, Loader2 } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import bgLogin from "../../../assets/login/bg_login.png";
+import { getAuth, signInWithEmailAndPassword } from "firebase/auth";
+import { useToast } from "@/hooks/use-toast";
 
 export default function LoginPage() {
   const router = useRouter();
+  const { toast } = useToast();
   const [isLoading, setIsLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [email, setEmail] = useState("ejemplo@club.com");
+  const [password, setPassword] = useState("password");
+  
+  const auth = getAuth();
 
-  const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setIsLoading(true);
-    // Simulate API call for authentication
-    setTimeout(() => {
-      setIsLoading(false);
+    try {
+      await signInWithEmailAndPassword(auth, email, password);
       router.push("/dashboard");
-    }, 1000);
+    } catch (error) {
+      console.error("Authentication error", error);
+      toast({
+        variant: "destructive",
+        title: "Authentication Failed",
+        description: "Please check your email and password and try again.",
+      });
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
@@ -80,7 +95,8 @@ export default function LoginPage() {
                 type="email"
                 placeholder="ejemplo@club.com"
                 required
-                defaultValue="ejemplo@club.com"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
                 className="h-12"
               />
             </div>
@@ -96,8 +112,9 @@ export default function LoginPage() {
                   id="password"
                   type={showPassword ? "text" : "password"}
                   required
-                  defaultValue="password"
-                   className="h-12 pr-10"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="h-12 pr-10"
                 />
                 <button
                   type="button"
