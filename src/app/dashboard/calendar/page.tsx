@@ -29,7 +29,11 @@ const bookings = {
 };
 
 export default function CalendarPage() {
-  const [selectedDate, setSelectedDate] = React.useState(new Date());
+  const [selectedDate, setSelectedDate] = React.useState<Date>();
+
+  React.useEffect(() => {
+    setSelectedDate(new Date());
+  }, []);
 
   const getBooking = (court: string, time: string) => {
     // @ts-ignore
@@ -64,12 +68,16 @@ export default function CalendarPage() {
                 <ChevronLeft className="h-4 w-4" />
               </Button>
               <h2 className="text-xl font-semibold">
-                {selectedDate.toLocaleDateString("en-US", {
-                  weekday: "long",
-                  year: "numeric",
-                  month: "long",
-                  day: "numeric",
-                })}
+                {selectedDate ? (
+                  selectedDate.toLocaleDateString("en-US", {
+                    weekday: "long",
+                    year: "numeric",
+                    month: "long",
+                    day: "numeric",
+                  })
+                ) : (
+                  <span className="inline-block h-7 w-64 animate-pulse rounded-md bg-muted" />
+                )}
               </h2>
               <Button variant="outline" size="icon">
                 <ChevronRight className="h-4 w-4" />
