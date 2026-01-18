@@ -10,14 +10,12 @@ import { Label } from "@/components/ui/label";
 import { Icons } from "@/components/icons";
 import { Eye, EyeOff, Loader2 } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
-import { PlaceHolderImages } from "@/lib/placeholder-images";
+import bgLogin from "../../../assets/login/bg_login.png";
 
 export default function LoginPage() {
   const router = useRouter();
   const [isLoading, setIsLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
-
-  const loginImage = PlaceHolderImages.find((img) => img.id === "login-bg");
 
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -32,15 +30,13 @@ export default function LoginPage() {
   return (
     <div className="w-full min-h-screen lg:grid lg:grid-cols-2">
       <div className="relative hidden lg:flex flex-col justify-between p-12 bg-gray-900 text-white">
-        {loginImage && (
-          <Image
-            src={loginImage.imageUrl}
-            alt={loginImage.description}
-            fill
-            className="object-cover opacity-30"
-            data-ai-hint={loginImage.imageHint}
-          />
-        )}
+        <Image
+          src={bgLogin}
+          alt="Padel court background"
+          fill
+          className="object-cover opacity-30"
+          placeholder="blur"
+        />
         <div className="relative z-10 flex items-center gap-2">
           <Icons.logo className="h-8 w-8 text-primary" />
           <span className="text-lg font-semibold">PADELPRO MANAGER</span>
