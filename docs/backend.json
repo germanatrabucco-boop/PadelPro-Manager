@@ -95,6 +95,38 @@
             60,
             90
           ]
+        },
+        "pricing": {
+          "type": "object",
+          "description": "Pricing configuration for the club.",
+          "properties": {
+            "normalRate": {
+              "type": "number",
+              "description": "The standard rate for a booking."
+            },
+            "peakRate": {
+              "type": "number",
+              "description": "The rate for bookings during peak hours."
+            },
+            "classRate": {
+              "type": "number",
+              "description": "The rate for a private class with a professor."
+            },
+            "ecoRate": {
+              "type": "number",
+              "description": "The discounted rate for monthly subscribers."
+            },
+            "peakHoursStart": {
+              "type": "string",
+              "format": "time",
+              "description": "The start time for peak hours."
+            },
+            "peakHoursEnd": {
+              "type": "string",
+              "format": "time",
+              "description": "The end time for peak hours."
+            }
+          }
         }
       },
       "required": [

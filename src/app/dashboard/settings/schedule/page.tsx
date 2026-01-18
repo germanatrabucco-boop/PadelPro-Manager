@@ -50,6 +50,14 @@ type OpeningHours = {
 type ClubScheduleSettings = {
   openingHours: OpeningHours;
   slotDuration: 60 | 90;
+  pricing: {
+    normalRate: number;
+    peakRate: number;
+    classRate: number;
+    ecoRate: number;
+    peakHoursStart: string;
+    peakHoursEnd: string;
+  };
 };
 
 const initialHours: OpeningHours = {
@@ -66,6 +74,14 @@ export default function ScheduleSettingsPage() {
   const [settings, setSettings] = useState<ClubScheduleSettings>({
     openingHours: initialHours,
     slotDuration: 90,
+    pricing: {
+      normalRate: 0,
+      peakRate: 0,
+      classRate: 0,
+      ecoRate: 0,
+      peakHoursStart: '18:00',
+      peakHoursEnd: '22:00',
+    },
   });
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
@@ -88,6 +104,7 @@ export default function ScheduleSettingsPage() {
             ...prev,
             openingHours: data.openingHours || initialHours,
             slotDuration: data.slotDuration || 90,
+            pricing: data.pricing || prev.pricing,
             }));
         }
       }
@@ -121,6 +138,18 @@ export default function ScheduleSettingsPage() {
     setSettings(prev => ({ ...prev, slotDuration: parseInt(value, 10) as 60 | 90 }));
   };
 
+  const handlePriceChange = (field: keyof ClubScheduleSettings['pricing'], value: string) => {
+    const isNumberField = ['normalRate', 'peakRate', 'classRate', 'ecoRate'].includes(field);
+    setSettings(prev => ({
+      ...prev,
+      pricing: {
+        ...prev.pricing,
+        [field]: isNumberField ? Number(value) : value,
+      },
+    }));
+  };
+
+
   const handleFinish = async () => {
     if (!firestore) {
       toast({ variant: 'destructive', title: 'Error', description: 'Firestore is not available.' });
@@ -132,8 +161,9 @@ export default function ScheduleSettingsPage() {
       await setDoc(clubRef, {
         openingHours: settings.openingHours,
         slotDuration: settings.slotDuration,
+        pricing: settings.pricing,
       }, { merge: true });
-      toast({ title: 'Éxito', description: 'La configuración de horarios se ha guardado.' });
+      toast({ title: 'Éxito', description: 'La configuración de horarios y precios se ha guardado.' });
       router.push('/dashboard');
     } catch (error) {
       console.error('Error saving schedule settings:', error);
@@ -184,7 +214,6 @@ export default function ScheduleSettingsPage() {
             </Button>
           </div>
         </div>
-      </div>
       
       {isLoading ? (
         <div className="flex justify-center items-center h-64">
@@ -249,8 +278,38 @@ export default function ScheduleSettingsPage() {
                         </CardTitle>
                         <CardDescription>Define las tarifas para los diferentes turnos.</CardDescription>
                     </CardHeader>
-                    <CardContent className="space-y-2">
-                        <p className="text-sm text-muted-foreground text-center py-4">Próximamente...</p>
+                    <CardContent className="space-y-4">
+                        <div className="grid grid-cols-2 gap-4">
+                            <div className="space-y-2">
+                                <Label htmlFor="normalRate">Tarifa Normal (€/turno)</Label>
+                                <Input id="normalRate" type="number" placeholder="20" value={settings.pricing.normalRate || ''} onChange={e => handlePriceChange('normalRate', e.target.value)} />
+                            </div>
+                            <div className="space-y-2">
+                                <Label htmlFor="peakRate">Tarifa Pico (€/turno)</Label>
+                                <Input id="peakRate" type="number" placeholder="25" value={settings.pricing.peakRate || ''} onChange={e => handlePriceChange('peakRate', e.target.value)} />
+                            </div>
+                        </div>
+                        <div className="space-y-2">
+                            <Label>Horario Pico (Turnos Libres)</Label>
+                            <div className="flex items-center gap-2 rounded-md bg-muted/50 p-3">
+                                <Input type="time" value={settings.pricing.peakHoursStart} onChange={e => handlePriceChange('peakHoursStart', e.target.value)} className="bg-background" />
+                                <span>-</span>
+                                <Input type="time" value={settings.pricing.peakHoursEnd} onChange={e => handlePriceChange('peakHoursEnd', e.target.value)} className="bg-background" />
+                            </div>
+                        </div>
+                        <div className="space-y-4 pt-4 border-t">
+                             <div className="grid grid-cols-2 gap-4">
+                                <div className="space-y-2">
+                                    <Label htmlFor="classRate">Tarifa Turno Profe (€/hr)</Label>
+                                    <Input id="classRate" type="number" placeholder="35" value={settings.pricing.classRate || ''} onChange={e => handlePriceChange('classRate', e.target.value)} />
+                                </div>
+                                <div className="space-y-2">
+                                    <Label htmlFor="ecoRate">Tarifa Turno Eco (€/mes)</Label>
+                                    <Input id="ecoRate" type="number" placeholder="70" value={settings.pricing.ecoRate || ''} onChange={e => handlePriceChange('ecoRate', e.target.value)} />
+                                </div>
+                            </div>
+                        </div>
+                        <p className="text-xs text-muted-foreground pt-2">Define las tarifas para Turnos Libres, Clases con Profesor y Abonos Mensuales (Eco).</p>
                     </CardContent>
                 </Card>
             </div>
