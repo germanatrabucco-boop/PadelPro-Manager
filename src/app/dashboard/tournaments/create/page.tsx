@@ -12,7 +12,7 @@ import { CreateTournamentForm } from "./create-form";
 
 export default function CreateTournamentPage() {
   return (
-    <div className="container mx-auto max-w-4xl py-8">
+    <div className="space-y-6">
       <div className="mb-6">
         <Link href="/dashboard/tournaments">
             <Button variant="outline" size="sm">
@@ -21,7 +21,7 @@ export default function CreateTournamentPage() {
             </Button>
         </Link>
       </div>
-      <Card className="shadow-lg">
+      <Card>
         <CardHeader>
           <CardTitle className="text-2xl font-bold">
             Create New Tournament

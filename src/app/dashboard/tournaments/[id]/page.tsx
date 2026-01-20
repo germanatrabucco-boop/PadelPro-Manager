@@ -182,7 +182,7 @@ export default function TournamentDetailPage() {
   const progressValue = (registeredPairs.length / tournament.maxAttendees) * 100;
 
   return (
-    <div className="container mx-auto max-w-5xl py-8 space-y-8">
+    <div className="space-y-8">
       <div className="mb-6">
         <Link href="/dashboard/tournaments">
           <Button variant="outline" size="sm">
