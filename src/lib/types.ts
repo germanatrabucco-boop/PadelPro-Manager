@@ -1,17 +1,5 @@
 export type UserRole = 'Club Administrador' | 'Recepción' | 'Profesor' | 'Jugador' | 'Contabilidad';
 
-export type Player = {
-  id: string;
-  name: string;
-  email: string;
-  role: UserRole;
-  level: 'Beginner' | 'Intermediate' | 'Advanced' | 'Professional';
-  joinDate: string;
-  bookings: number;
-  status: 'Active' | 'Inactive';
-  avatar?: string;
-};
-
 export type Pair = {
   player1Id: string;
   player2Id: string;
@@ -47,6 +35,14 @@ export type UserProfile = {
   name: string;
   email: string;
   type: UserRole;
+  status: 'Active' | 'Inactive';
+  avatar?: string;
+  bookings?: number;
+  joinDate?: string;
+  preferredPosition?: 'Drive' | 'Reves';
+  category?: 'C1' | 'C2' | 'C3' | 'C4' | 'C5' | 'C6' | 'C7' | 'C8';
+  individualPoints?: number;
+  pairPoints?: number;
 };
 
 // This represents the structure of the Court object within the Club document

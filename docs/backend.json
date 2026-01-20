@@ -24,6 +24,58 @@
             "Jugador",
             "Contabilidad"
           ]
+        },
+        "preferredPosition": {
+          "type": "string",
+          "description": "The player's preferred position on the court.",
+          "enum": [
+            "Drive",
+            "Reves"
+          ]
+        },
+        "category": {
+          "type": "string",
+          "description": "The player's skill category.",
+          "enum": [
+            "C1",
+            "C2",
+            "C3",
+            "C4",
+            "C5",
+            "C6",
+            "C7",
+            "C8"
+          ]
+        },
+        "individualPoints": {
+          "type": "number",
+          "description": "Points earned by the player individually."
+        },
+        "pairPoints": {
+          "type": "number",
+          "description": "Points earned by the player as part of a pair."
+        },
+        "status": {
+          "type": "string",
+          "description": "The player's current status.",
+          "enum": [
+            "Active",
+            "Inactive"
+          ]
+        },
+        "bookings": {
+          "type": "number",
+          "description": "Total number of bookings made by the player."
+        },
+        "joinDate": {
+          "type": "string",
+          "format": "date",
+          "description": "The date the player joined."
+        },
+        "avatar": {
+          "type": "string",
+          "format": "uri",
+          "description": "URL of the player's avatar image."
         }
       },
       "required": [
