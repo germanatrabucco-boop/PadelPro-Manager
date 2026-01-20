@@ -227,7 +227,6 @@ function AddPlayerDialog() {
       form.reset();
       setOpen(false);
     } catch (error: any) {
-      console.error("Error creating player:", error);
       const errorMessage = error.code === 'auth/email-already-in-use' 
         ? "This email is already in use."
         : "An error occurred. Please try again.";
