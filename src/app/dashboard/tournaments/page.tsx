@@ -48,9 +48,11 @@ export default function TournamentsPage() {
               <Bot className="mr-2 h-4 w-4" /> AI Scheduler
             </Button>
           </Link>
-          <Button>
-            <PlusCircle className="mr-2 h-4 w-4" /> Create Tournament
-          </Button>
+          <Link href="/dashboard/tournaments/create">
+            <Button>
+              <PlusCircle className="mr-2 h-4 w-4" /> Create Tournament
+            </Button>
+          </Link>
         </div>
       </div>
 

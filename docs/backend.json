@@ -238,6 +238,66 @@
         "type",
         "status"
       ]
+    },
+    "Tournament": {
+      "title": "Tournament",
+      "description": "Represents a tournament event.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "The name of the tournament."
+        },
+        "category": {
+          "type": "string",
+          "description": "The category or type of the tournament."
+        },
+        "startDate": {
+          "type": "string",
+          "format": "date",
+          "description": "The start date of the tournament."
+        },
+        "endDate": {
+          "type": "string",
+          "format": "date",
+          "description": "The end date of the tournament."
+        },
+        "startTime": {
+          "type": "string",
+          "format": "time",
+          "description": "The start time of the tournament."
+        },
+        "endTime": {
+          "type": "string",
+          "format": "time",
+          "description": "The end time of the tournament."
+        },
+        "maxAttendees": {
+          "type": "number",
+          "description": "The maximum number of pairs/attendees."
+        },
+        "courtsAllocated": {
+          "type": "number",
+          "description": "Number of courts allocated for the tournament."
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "open_for_registration",
+            "in_progress",
+            "completed"
+          ]
+        }
+      },
+      "required": [
+        "name",
+        "category",
+        "startDate",
+        "endDate",
+        "maxAttendees",
+        "courtsAllocated",
+        "status"
+      ]
     }
   },
   "auth": {
@@ -263,6 +323,12 @@
         "$ref": "#/entities/Booking"
       },
       "description": "Stores all court bookings."
+    },
+    "/tournaments/{tournamentId}": {
+      "schema": {
+        "$ref": "#/entities/Tournament"
+      },
+      "description": "Stores all tournament information."
     }
   }
 }
