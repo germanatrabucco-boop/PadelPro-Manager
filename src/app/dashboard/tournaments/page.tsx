@@ -100,6 +100,7 @@ export default function TournamentsPage() {
         <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
           {tournaments.map((tournament) => {
             const banner = getBannerImage(tournament.bannerImage);
+            const currentAttendees = tournament.registeredPairs?.length || 0;
             return (
               <Card
                 key={tournament.id}
@@ -140,13 +141,13 @@ export default function TournamentsPage() {
                     <div className="mb-1 flex justify-between text-sm">
                       <span>Participants</span>
                       <span>
-                        {tournament.currentAttendees} /{" "}
+                        {currentAttendees} /{" "}
                         {tournament.maxAttendees}
                       </span>
                     </div>
                     <Progress
                       value={
-                        (tournament.currentAttendees /
+                        (currentAttendees /
                           tournament.maxAttendees) *
                         100
                       }
@@ -154,9 +155,11 @@ export default function TournamentsPage() {
                   </div>
                 </CardContent>
                 <CardFooter>
-                  <Button className="w-full" variant="outline">
-                    View Details
-                  </Button>
+                  <Link href={`/dashboard/tournaments/${tournament.id}`} className="w-full">
+                    <Button className="w-full" variant="outline">
+                      View Details
+                    </Button>
+                  </Link>
                 </CardFooter>
               </Card>
             );

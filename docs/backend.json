@@ -276,10 +276,6 @@
           "type": "number",
           "description": "The maximum number of pairs/attendees."
         },
-        "courtsAllocated": {
-          "type": "number",
-          "description": "Number of courts allocated for the tournament."
-        },
         "status": {
           "type": "string",
           "enum": [
@@ -287,6 +283,32 @@
             "in_progress",
             "completed"
           ]
+        },
+        "allocatedCourtNames": {
+          "type": "array",
+          "description": "Names of the courts allocated for the tournament.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "registeredPairs": {
+          "type": "array",
+          "description": "List of pairs registered in the tournament, identified by user IDs.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "player1Id": {
+                "type": "string"
+              },
+              "player2Id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "player1Id",
+              "player2Id"
+            ]
+          }
         }
       },
       "required": [
@@ -295,7 +317,6 @@
         "startDate",
         "endDate",
         "maxAttendees",
-        "courtsAllocated",
         "status"
       ]
     }

@@ -42,7 +42,6 @@ const formSchema = z.object({
   startTime: z.string().regex(/^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$/, "Invalid time format."),
   endTime: z.string().regex(/^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$/, "Invalid time format."),
   maxAttendees: z.coerce.number().min(2, "Must have at least 2 pairs."),
-  courtsAllocated: z.coerce.number().min(1, "Must allocate at least 1 court."),
 });
 
 export function CreateTournamentForm() {
@@ -58,7 +57,6 @@ export function CreateTournamentForm() {
       startTime: "09:00",
       endTime: "22:00",
       maxAttendees: 16,
-      courtsAllocated: 2,
     },
   });
 
@@ -75,6 +73,8 @@ export function CreateTournamentForm() {
         endDate: format(values.endDate, 'yyyy-MM-dd'),
         status: 'open_for_registration',
         currentAttendees: 0,
+        registeredPairs: [],
+        allocatedCourtNames: [],
       });
       toast({
         title: "Tournament Created",
@@ -258,20 +258,6 @@ export function CreateTournamentForm() {
                     <Input type="number" {...field} />
                     </FormControl>
                     <FormDescription>Max number of pairs in the tournament.</FormDescription>
-                    <FormMessage />
-                </FormItem>
-                )}
-            />
-             <FormField
-                control={form.control}
-                name="courtsAllocated"
-                render={({ field }) => (
-                <FormItem>
-                    <FormLabel>Courts to Allocate</FormLabel>
-                    <FormControl>
-                    <Input type="number" {...field} />
-                    </FormControl>
-                    <FormDescription>Number of courts dedicated to this tournament.</FormDescription>
                     <FormMessage />
                 </FormItem>
                 )}
