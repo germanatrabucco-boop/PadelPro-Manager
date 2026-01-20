@@ -28,6 +28,7 @@ import { useState } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { format } from "date-fns";
+import { es } from "date-fns/locale";
 import { useFirestore } from "@/firebase";
 import { addDoc, collection } from "firebase/firestore";
 import { useRouter } from "next/navigation";
@@ -154,7 +155,7 @@ export function CreateTournamentForm() {
                             )}
                             >
                             {field.value ? (
-                                format(field.value, "PPP")
+                                format(field.value, "PPP", { locale: es })
                             ) : (
                                 <span>Pick a date</span>
                             )}
@@ -168,6 +169,7 @@ export function CreateTournamentForm() {
                             selected={field.value}
                             onSelect={field.onChange}
                             initialFocus
+                            locale={es}
                         />
                         </PopoverContent>
                     </Popover>
@@ -192,7 +194,7 @@ export function CreateTournamentForm() {
                             )}
                             >
                             {field.value ? (
-                                format(field.value, "PPP")
+                                format(field.value, "PPP", { locale: es })
                             ) : (
                                 <span>Pick a date</span>
                             )}
@@ -206,6 +208,7 @@ export function CreateTournamentForm() {
                             selected={field.value}
                             onSelect={field.onChange}
                             initialFocus
+                            locale={es}
                         />
                         </PopoverContent>
                     </Popover>

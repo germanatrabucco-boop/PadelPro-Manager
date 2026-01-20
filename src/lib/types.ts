@@ -21,7 +21,7 @@ export type Tournament = {
   status: 'open_for_registration' | 'in_progress' | 'completed';
   maxAttendees: number;
   currentAttendees: number;
-  bannerImage: string;
+  bannerImage?: string;
 };
 
 export type Booking = {
