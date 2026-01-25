@@ -117,11 +117,12 @@ export default function TournamentDetailPage() {
       const tournamentRef = doc(firestore, 'tournaments', tournamentId);
       const tournamentSnap = await getDoc(tournamentRef);
       if (tournamentSnap.exists()) {
-        const data = tournamentSnap.data() as Tournament;
-        setTournament(data);
-        setRegisteredPairs(data.registeredPairs || []);
-        setAllocatedCourts(data.allocatedCourtNames || []);
-        setFixture(data.fixture || null);
+        const data = tournamentSnap.data();
+        const tournamentData = { id: tournamentId, ...data } as Tournament;
+        setTournament(tournamentData);
+        setRegisteredPairs(tournamentData.registeredPairs || []);
+        setAllocatedCourts(tournamentData.allocatedCourtNames || []);
+        setFixture(tournamentData.fixture || null);
       } else {
         toast({ variant: 'destructive', title: 'Error', description: 'Tournament not found.' });
         router.push('/dashboard/tournaments');
