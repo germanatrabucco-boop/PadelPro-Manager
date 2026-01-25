@@ -342,8 +342,11 @@ function EditPlayerDialog({ player }: { player: UserProfile }) {
     try {
       const playerRef = doc(firestore, "users", player.id);
       await updateDoc(playerRef, {
-        ...values,
+        name: values.name,
         phone: values.phone || "",
+        preferredPosition: values.preferredPosition,
+        category: values.category,
+        status: values.status,
       });
       toast({ title: "Player Updated", description: `${values.name}'s profile has been updated.` });
       setOpen(false);
