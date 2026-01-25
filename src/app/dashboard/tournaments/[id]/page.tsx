@@ -10,7 +10,6 @@ import {
   collection,
   updateDoc,
   setDoc,
-  addDoc,
 } from 'firebase/firestore';
 import { useFirestore, useAuth } from '@/firebase';
 import {
@@ -31,6 +30,9 @@ import {
   Trash2,
   Save,
   Grid3x3,
+  Shuffle,
+  ChevronDown,
+  ChevronUp
 } from 'lucide-react';
 import { Progress } from '@/components/ui/progress';
 import { Separator } from '@/components/ui/separator';
@@ -50,7 +52,6 @@ import {
   DialogTitle,
   DialogTrigger,
   DialogFooter,
-  DialogClose,
 } from '@/components/ui/dialog';
 import {
   Select,
@@ -60,7 +61,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
-import type { Tournament, UserProfile, Pair, Court } from '@/lib/types';
+import type { Tournament, UserProfile, Pair, Court, Match } from '@/lib/types';
 import { Label } from '@/components/ui/label';
 import { createUserWithEmailAndPassword } from 'firebase/auth';
 import { useForm } from "react-hook-form";
@@ -68,6 +69,9 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
+import { generateFixture } from '@/ai/flows/generate-tournament-fixture';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
+import { Badge } from '@/components/ui/badge';
 
 const CLUB_ID = 'main-club-data';
 
@@ -82,8 +86,11 @@ export default function TournamentDetailPage() {
   const [courts, setCourts] = useState<Court[]>([]);
   const [registeredPairs, setRegisteredPairs] = useState<Pair[]>([]);
   const [allocatedCourts, setAllocatedCourts] = useState<string[]>([]);
+  const [fixture, setFixture] = useState<Match[] | null>(null);
+
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
+  const [isGeneratingFixture, setIsGeneratingFixture] = useState(false);
   
   const [player1, setPlayer1] = useState('');
   const [player2, setPlayer2] = useState('');
@@ -114,6 +121,7 @@ export default function TournamentDetailPage() {
         setTournament(data);
         setRegisteredPairs(data.registeredPairs || []);
         setAllocatedCourts(data.allocatedCourtNames || []);
+        setFixture(data.fixture || null);
       } else {
         toast({ variant: 'destructive', title: 'Error', description: 'Tournament not found.' });
         router.push('/dashboard/tournaments');
@@ -163,15 +171,16 @@ export default function TournamentDetailPage() {
   };
   
   const handleSaveChanges = async () => {
-    if (!firestore) return;
+    if (!firestore || !tournament) return;
     setIsSaving(true);
     try {
-      const tournamentRef = doc(firestore, 'tournaments', tournamentId);
+      const tournamentRef = doc(firestore, 'tournaments', tournament.id);
       await updateDoc(tournamentRef, {
         registeredPairs: registeredPairs,
         allocatedCourtNames: allocatedCourts,
         currentAttendees: registeredPairs.length,
       });
+       setTournament(prev => prev ? { ...prev, registeredPairs, allocatedCourtNames, currentAttendees: registeredPairs.length } : null);
       toast({ title: 'Success', description: 'Tournament details saved.' });
     } catch(error) {
       console.error(error);
@@ -180,6 +189,31 @@ export default function TournamentDetailPage() {
       setIsSaving(false);
     }
   }
+
+  const handleGenerateFixture = async () => {
+    if (!firestore || !tournament || allocatedCourts.length === 0 || registeredPairs.length < 2) {
+      toast({ variant: 'destructive', title: 'Cannot Generate Fixture', description: 'Please allocate at least one court and register at least two pairs.' });
+      return;
+    }
+    setIsGeneratingFixture(true);
+    try {
+      const result = await generateFixture({ pairs: registeredPairs, courts: allocatedCourts });
+      const tournamentRef = doc(firestore, 'tournaments', tournament.id);
+      await updateDoc(tournamentRef, {
+        fixture: result.fixture,
+        status: 'in_progress',
+      });
+      setFixture(result.fixture);
+      setTournament(prev => prev ? { ...prev, fixture: result.fixture, status: 'in_progress' } : null);
+
+      toast({ title: 'Fixture Generated!', description: 'The group stage has been created.' });
+    } catch (error) {
+      console.error('Fixture Generation Error:', error);
+      toast({ variant: 'destructive', title: 'Fixture Generation Failed', description: 'Could not generate the fixture. Please try again.' });
+    } finally {
+      setIsGeneratingFixture(false);
+    }
+  };
   
   const getPlayerName = (playerId: string) => {
     return players.find(p => p.id === playerId)?.name || 'Unknown Player';
@@ -216,9 +250,12 @@ export default function TournamentDetailPage() {
               </CardTitle>
               <CardDescription className="mt-1">{tournament.category}</CardDescription>
             </div>
-            <div className="text-right">
-              <p className="text-sm text-muted-foreground">{new Date(tournament.startDate).toLocaleDateString()} - {new Date(tournament.endDate).toLocaleDateString()}</p>
-              <p className="text-sm text-muted-foreground">{tournament.startTime} - {tournament.endTime}</p>
+             <div className="flex items-center gap-2">
+                <Badge variant={tournament.status === 'open_for_registration' ? 'default' : 'secondary'}>{tournament.status.replace(/_/g, ' ')}</Badge>
+                <div className="text-right">
+                    <p className="text-sm text-muted-foreground">{new Date(tournament.startDate).toLocaleDateString()} - {new Date(tournament.endDate).toLocaleDateString()}</p>
+                    <p className="text-sm text-muted-foreground">{tournament.startTime} - {tournament.endTime}</p>
+                </div>
             </div>
           </div>
           <div className="mt-4">
@@ -231,125 +268,213 @@ export default function TournamentDetailPage() {
         </CardHeader>
       </Card>
       
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        <div className="lg:col-span-2">
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between">
-                <div>
-                    <CardTitle className="flex items-center gap-2"><Users /> Registered Pairs</CardTitle>
-                    <CardDescription>Manage the pairs participating in the tournament.</CardDescription>
+      {fixture ? (
+        <TournamentFixture fixture={fixture} getPlayerName={getPlayerName} />
+      ) : (
+        <>
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                <div className="lg:col-span-2">
+                <Card>
+                    <CardHeader className="flex flex-row items-center justify-between">
+                        <div>
+                            <CardTitle className="flex items-center gap-2"><Users /> Registered Pairs</CardTitle>
+                            <CardDescription>Manage the pairs participating in the tournament.</CardDescription>
+                        </div>
+                        <Dialog open={isAddPairOpen} onOpenChange={(open) => { setIsAddPairOpen(open); if (!open) setShowGuestForm(false); }}>
+                        <DialogTrigger asChild>
+                            <Button size="sm"><PlusCircle className="mr-2 h-4 w-4" /> Add Pair</Button>
+                        </DialogTrigger>
+                        <DialogContent>
+                            <DialogHeader><DialogTitle>{showGuestForm ? 'Add Guest Player' : 'Add a New Pair'}</DialogTitle></DialogHeader>
+                            {showGuestForm ? (
+                            <AddGuestPlayerForm 
+                                onCancel={() => setShowGuestForm(false)}
+                                onGuestAdded={() => {
+                                fetchPlayers();
+                                setShowGuestForm(false);
+                                toast({ title: 'Guest Added', description: 'The new player is now available in the list.' });
+                                }}
+                            />
+                            ) : (
+                            <>
+                                <div className="grid gap-4 py-4">
+                                <div className="space-y-2">
+                                    <Label>Player 1</Label>
+                                    <Select value={player1} onValueChange={setPlayer1}>
+                                    <SelectTrigger><SelectValue placeholder="Select Player 1" /></SelectTrigger>
+                                    <SelectContent>
+                                        {players.map(p => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
+                                    </SelectContent>
+                                    </Select>
+                                </div>
+                                <div className="space-y-2">
+                                    <Label>Player 2</Label>
+                                    <Select value={player2} onValueChange={setPlayer2}>
+                                    <SelectTrigger><SelectValue placeholder="Select Player 2" /></SelectTrigger>
+                                    <SelectContent>
+                                        {players.map(p => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
+                                    </SelectContent>
+                                    </Select>
+                                </div>
+                                </div>
+                                <div className="mt-2 text-sm">
+                                <Button variant="link" className="p-0 h-auto" onClick={() => setShowGuestForm(true)}>
+                                    <PlusCircle className="mr-2 h-4 w-4" />
+                                    Can't find a player? Add as guest.
+                                </Button>
+                                </div>
+                                <DialogFooter className="mt-4">
+                                <Button variant="outline" onClick={() => setIsAddPairOpen(false)}>Cancel</Button>
+                                <Button onClick={handleAddPair}>Add Pair</Button>
+                                </DialogFooter>
+                            </>
+                            )}
+                        </DialogContent>
+                        </Dialog>
+                    </CardHeader>
+                    <CardContent>
+                    <Table>
+                        <TableHeader>
+                        <TableRow>
+                            <TableHead>Player 1</TableHead>
+                            <TableHead>Player 2</TableHead>
+                            <TableHead className="text-right">Actions</TableHead>
+                        </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                        {registeredPairs.length === 0 && <TableRow><TableCell colSpan={3} className="text-center text-muted-foreground">No pairs registered yet.</TableCell></TableRow>}
+                        {registeredPairs.map((pair, index) => (
+                            <TableRow key={index}>
+                            <TableCell>{getPlayerName(pair.player1Id)}</TableCell>
+                            <TableCell>{getPlayerName(pair.player2Id)}</TableCell>
+                            <TableCell className="text-right">
+                                <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => handleRemovePair(index)}>
+                                <Trash2 className="h-4 w-4" />
+                                </Button>
+                            </TableCell>
+                            </TableRow>
+                        ))}
+                        </TableBody>
+                    </Table>
+                    </CardContent>
+                </Card>
                 </div>
-                <Dialog open={isAddPairOpen} onOpenChange={(open) => { setIsAddPairOpen(open); if (!open) setShowGuestForm(false); }}>
-                  <DialogTrigger asChild>
-                    <Button size="sm"><PlusCircle className="mr-2 h-4 w-4" /> Add Pair</Button>
-                  </DialogTrigger>
-                  <DialogContent>
-                    <DialogHeader><DialogTitle>{showGuestForm ? 'Add Guest Player' : 'Add a New Pair'}</DialogTitle></DialogHeader>
-                    {showGuestForm ? (
-                      <AddGuestPlayerForm 
-                        onCancel={() => setShowGuestForm(false)}
-                        onGuestAdded={() => {
-                          fetchPlayers();
-                          setShowGuestForm(false);
-                          toast({ title: 'Guest Added', description: 'The new player is now available in the list.' });
-                        }}
-                      />
-                    ) : (
-                      <>
-                        <div className="grid gap-4 py-4">
-                          <div className="space-y-2">
-                            <Label>Player 1</Label>
-                            <Select value={player1} onValueChange={setPlayer1}>
-                              <SelectTrigger><SelectValue placeholder="Select Player 1" /></SelectTrigger>
-                              <SelectContent>
-                                {players.map(p => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
-                              </SelectContent>
-                            </Select>
-                          </div>
-                          <div className="space-y-2">
-                            <Label>Player 2</Label>
-                            <Select value={player2} onValueChange={setPlayer2}>
-                              <SelectTrigger><SelectValue placeholder="Select Player 2" /></SelectTrigger>
-                              <SelectContent>
-                                {players.map(p => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
-                              </SelectContent>
-                            </Select>
-                          </div>
-                        </div>
-                        <div className="mt-2 text-sm">
-                          <Button variant="link" className="p-0 h-auto" onClick={() => setShowGuestForm(true)}>
-                             <PlusCircle className="mr-2 h-4 w-4" />
-                             Can't find a player? Add as guest.
-                          </Button>
-                        </div>
-                        <DialogFooter className="mt-4">
-                          <Button variant="outline" onClick={() => setIsAddPairOpen(false)}>Cancel</Button>
-                          <Button onClick={handleAddPair}>Add Pair</Button>
-                        </DialogFooter>
-                      </>
-                    )}
-                  </DialogContent>
-                </Dialog>
-            </CardHeader>
-            <CardContent>
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Player 1</TableHead>
-                    <TableHead>Player 2</TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {registeredPairs.length === 0 && <TableRow><TableCell colSpan={3} className="text-center text-muted-foreground">No pairs registered yet.</TableCell></TableRow>}
-                  {registeredPairs.map((pair, index) => (
-                    <TableRow key={index}>
-                      <TableCell>{getPlayerName(pair.player1Id)}</TableCell>
-                      <TableCell>{getPlayerName(pair.player2Id)}</TableCell>
-                      <TableCell className="text-right">
-                        <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => handleRemovePair(index)}>
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </CardContent>
-          </Card>
-        </div>
 
-        <div className="space-y-6">
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2"><Grid3x3 /> Allocate Courts</CardTitle>
-              <CardDescription>Select the courts to be used for this tournament.</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              {courts.length === 0 && <p className="text-muted-foreground text-sm">No courts configured for the club.</p>}
-              {courts.map(court => (
-                <div key={court.name} className="flex items-center space-x-3 rounded-md border p-3">
-                  <Checkbox 
-                    id={court.name}
-                    checked={allocatedCourts.includes(court.name)}
-                    onCheckedChange={(checked) => handleCourtSelection(court.name, !!checked)}
-                  />
-                  <Label htmlFor={court.name} className="font-medium">{court.name}</Label>
+                <div className="space-y-6">
+                <Card>
+                    <CardHeader>
+                    <CardTitle className="flex items-center gap-2"><Grid3x3 /> Allocate Courts</CardTitle>
+                    <CardDescription>Select the courts to be used for this tournament.</CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-3">
+                    {courts.length === 0 && <p className="text-muted-foreground text-sm">No courts configured for the club.</p>}
+                    {courts.map(court => (
+                        <div key={court.name} className="flex items-center space-x-3 rounded-md border p-3">
+                        <Checkbox 
+                            id={court.name}
+                            checked={allocatedCourts.includes(court.name)}
+                            onCheckedChange={(checked) => handleCourtSelection(court.name, !!checked)}
+                        />
+                        <Label htmlFor={court.name} className="font-medium">{court.name}</Label>
+                        </div>
+                    ))}
+                    </CardContent>
+                </Card>
                 </div>
-              ))}
-            </CardContent>
-          </Card>
-        </div>
-      </div>
-      
-      <div className="flex justify-end">
-        <Button size="lg" onClick={handleSaveChanges} disabled={isSaving}>
-            {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
-            Save Changes
-        </Button>
-      </div>
+            </div>
+            
+            <div className="flex justify-end mt-8 gap-4">
+                <Button size="lg" onClick={handleSaveChanges} disabled={isSaving}>
+                    {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
+                    Save Changes
+                </Button>
+                <Button size="lg" onClick={handleGenerateFixture} disabled={isGeneratingFixture || isSaving}>
+                    {isGeneratingFixture ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Shuffle className="mr-2 h-4 w-4" />}
+                    {isGeneratingFixture ? 'Generating...' : 'Generate Fixture'}
+                </Button>
+            </div>
+        </>
+      )}
     </div>
   );
+}
+
+function TournamentFixture({ fixture, getPlayerName }: { fixture: Match[], getPlayerName: (id: string) => string }) {
+  const [openZones, setOpenZones] = useState<Record<string, boolean>>({});
+
+  const zones = fixture.reduce((acc, match) => {
+    const zone = match.zone;
+    if (!acc[zone]) {
+      acc[zone] = [];
+    }
+    acc[zone].push(match);
+    return acc;
+  }, {} as Record<string, Match[]>);
+
+  useEffect(() => {
+    // Open the first zone by default
+    const firstZone = Object.keys(zones)[0];
+    if (firstZone) {
+      setOpenZones(prev => ({ ...prev, [firstZone]: true }));
+    }
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const toggleZone = (zone: string) => {
+    setOpenZones(prev => ({...prev, [zone]: !prev[zone]}));
+  }
+
+  return (
+    <div className="space-y-6">
+      <Card>
+        <CardHeader>
+          <CardTitle>Tournament Fixture</CardTitle>
+          <CardDescription>Group stage matches. Enter scores to determine who advances.</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {Object.entries(zones).map(([zone, matches]) => (
+            <Collapsible key={zone} open={openZones[zone] || false} onOpenChange={() => toggleZone(zone)}>
+              <CollapsibleTrigger asChild>
+                <div className="flex w-full items-center justify-between rounded-lg border p-4 cursor-pointer hover:bg-accent">
+                  <h3 className="text-lg font-semibold">{zone}</h3>
+                  <Button variant="ghost" size="sm">
+                    {openZones[zone] ? <ChevronUp /> : <ChevronDown />}
+                  </Button>
+                </div>
+              </CollapsibleTrigger>
+              <CollapsibleContent className="p-2">
+                 <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Pair 1</TableHead>
+                        <TableHead>Pair 2</TableHead>
+                        <TableHead className="w-[200px]">Score</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        {matches.map(match => (
+                            <TableRow key={match.matchId}>
+                                <TableCell>
+                                    <p>{getPlayerName(match.pair1.player1Id)}</p>
+                                    <p className="text-xs text-muted-foreground">{getPlayerName(match.pair1.player2Id)}</p>
+                                </TableCell>
+                                <TableCell>
+                                    <p>{getPlayerName(match.pair2.player1Id)}</p>
+                                    <p className="text-xs text-muted-foreground">{getPlayerName(match.pair2.player2Id)}</p>
+                                </TableCell>
+                                <TableCell>
+                                    <Input placeholder="e.g., 6-2, 6-4" />
+                                </TableCell>
+                            </TableRow>
+                        ))}
+                    </TableBody>
+                  </Table>
+              </CollapsibleContent>
+            </Collapsible>
+          ))}
+        </CardContent>
+      </Card>
+    </div>
+  )
 }
 
 

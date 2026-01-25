@@ -365,6 +365,60 @@
               "player2Id"
             ]
           }
+        },
+        "fixture": {
+          "type": "array",
+          "description": "The generated match fixture for the tournament.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "matchId": {
+                "type": "string"
+              },
+              "pair1": {
+                "type": "object",
+                "properties": {
+                  "player1Id": {
+                    "type": "string"
+                  },
+                  "player2Id": {
+                    "type": "string"
+                  }
+                }
+              },
+              "pair2": {
+                "type": "object",
+                "properties": {
+                  "player1Id": {
+                    "type": "string"
+                  },
+                  "player2Id": {
+                    "type": "string"
+                  }
+                }
+              },
+              "score": {
+                "type": "string"
+              },
+              "winner": {
+                "type": "object",
+                "properties": {
+                  "player1Id": {
+                    "type": "string"
+                  },
+                  "player2Id": {
+                    "type": "string"
+                  }
+                }
+              },
+              "round": {
+                "type": "string"
+              },
+              "zone": {
+                "type": "string"
+              }
+            }
+          }
         }
       },
       "required": [

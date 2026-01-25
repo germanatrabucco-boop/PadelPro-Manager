@@ -5,6 +5,16 @@ export type Pair = {
   player2Id: string;
 };
 
+export type Match = {
+  matchId: string;
+  pair1: Pair;
+  pair2: Pair;
+  score?: string;
+  winner?: Pair;
+  round: string;
+  zone: string;
+};
+
 export type Tournament = {
   id: string;
   name: string;
@@ -19,6 +29,7 @@ export type Tournament = {
   bannerImage?: string;
   registeredPairs?: Pair[];
   allocatedCourtNames?: string[];
+  fixture?: Match[];
 };
 
 export type Booking = {
