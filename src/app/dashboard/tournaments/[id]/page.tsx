@@ -106,6 +106,9 @@ export default function TournamentDetailPage() {
 
   const tournamentId = params.id as string;
 
+  const groupStageMatches = useMemo(() => currentFixture?.filter(m => m.round === 'Group Stage') || [], [currentFixture]);
+  const knockoutMatches = useMemo(() => currentFixture?.filter(m => m.round !== 'Group Stage') || [], [currentFixture]);
+
   const fetchPlayers = useCallback(async () => {
     if (!firestore) return;
     const playersCollection = collection(firestore, 'users');
@@ -318,9 +321,6 @@ export default function TournamentDetailPage() {
 
   const progressValue = (registeredPairs.length / tournament.maxAttendees) * 100;
   
-  const groupStageMatches = useMemo(() => currentFixture?.filter(m => m.round === 'Group Stage') || [], [currentFixture]);
-  const knockoutMatches = useMemo(() => currentFixture?.filter(m => m.round !== 'Group Stage') || [], [currentFixture]);
-
 
   return (
     <div className="space-y-8">
