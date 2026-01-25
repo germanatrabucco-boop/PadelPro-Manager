@@ -307,6 +307,51 @@ export default function TournamentDetailPage() {
     }
   };
   
+  const handleAdvanceKnockoutRound = async (currentRound: 'Quarter-final') => {
+    if (!currentFixture) {
+      toast({ variant: 'destructive', title: 'Error', description: 'No fixture available.' });
+      return;
+    }
+
+    const currentRoundMatches = currentFixture.filter(m => m.round === currentRound);
+    if (currentRoundMatches.length === 0 || currentRoundMatches.some(m => !m.winner)) {
+      toast({ variant: 'destructive', title: 'Incomplete Results', description: `Please select a winner for all ${currentRound.toLowerCase().replace('-', ' ')} matches.` });
+      return;
+    }
+
+    setIsGeneratingFixture(true);
+    
+    const winners = currentRoundMatches.map(m => m.winner!);
+    let nextRoundMatches: Match[] = [];
+    const nextRound = 'Semi-final';
+
+    // Create pairings for the next round
+    for (let i = 0; i < winners.length; i += 2) {
+        if(winners[i+1]){
+             nextRoundMatches.push({
+                matchId: `${nextRound.substring(0,2)}-${i/2 + 1}-${tournamentId}`,
+                round: nextRound,
+                zone: 'Knockout',
+                pair1: winners[i],
+                pair2: winners[i+1],
+            });
+        }
+    }
+    
+    const newFixture = [...currentFixture, ...nextRoundMatches];
+    
+    try {
+      const tournamentRef = doc(firestore, 'tournaments', tournamentId);
+      await updateDoc(tournamentRef, { fixture: newFixture });
+      setCurrentFixture(newFixture);
+      toast({ title: `${nextRound} Generated`, description: `${nextRound} matches are ready.` });
+    } catch (error) {
+       toast({ variant: 'destructive', title: 'Error', description: `Could not save the ${nextRound.toLowerCase()}.` });
+    } finally {
+      setIsGeneratingFixture(false);
+    }
+  };
+
   const getPlayerName = (playerId: string) => {
     return players.find(p => p.id === playerId)?.name || 'Unknown Player';
   }
@@ -321,6 +366,9 @@ export default function TournamentDetailPage() {
 
   const progressValue = (registeredPairs.length / tournament.maxAttendees) * 100;
   
+  const hasGroupStage = groupStageMatches.length > 0;
+  const hasQuarterFinals = knockoutMatches.some(m => m.round === 'Quarter-final');
+  const hasSemiFinals = knockoutMatches.some(m => m.round === 'Semi-final');
 
   return (
     <div className="space-y-8">
@@ -491,31 +539,28 @@ export default function TournamentDetailPage() {
          <Card>
             <CardHeader>
             <CardTitle>Tournament Fixture</CardTitle>
-            <CardDescription>Group stage matches. Enter scores to determine who advances.</CardDescription>
+            <CardDescription>Enter scores to determine who advances.</CardDescription>
             </CardHeader>
             <CardContent>
                  <TournamentFixture 
-                    matches={groupStageMatches} 
+                    matches={currentFixture} 
                     getPlayerName={getPlayerName}
                     onMatchUpdate={handleUpdateMatch}
                 />
-
-                {knockoutMatches.length > 0 && (
-                    <div className="mt-8">
-                        <h3 className="text-xl font-semibold mb-4">Knockout Stage</h3>
-                        <TournamentFixture 
-                            matches={knockoutMatches}
-                            getPlayerName={getPlayerName}
-                            onMatchUpdate={handleUpdateMatch}
-                        />
-                    </div>
-                )}
             </CardContent>
-             <CardFooter>
-                 <Button onClick={handleGenerateKnockouts} disabled={isGeneratingFixture}>
-                    {isGeneratingFixture ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-                    Calculate Standings & Generate Knockouts
-                </Button>
+             <CardFooter className="flex flex-col items-start gap-4">
+                {hasGroupStage && !hasQuarterFinals && (
+                    <Button onClick={handleGenerateKnockouts} disabled={isGeneratingFixture}>
+                        {isGeneratingFixture ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                        Calculate Standings & Generate Quarter-finals
+                    </Button>
+                )}
+                {hasQuarterFinals && !hasSemiFinals && (
+                    <Button onClick={() => handleAdvanceKnockoutRound('Quarter-final')} disabled={isGeneratingFixture}>
+                        {isGeneratingFixture ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                        Generate Semi-finals
+                    </Button>
+                )}
              </CardFooter>
         </Card>
       )}
@@ -532,40 +577,45 @@ function TournamentFixture({
     getPlayerName: (id: string) => string,
     onMatchUpdate: (matchId: string, newProps: Partial<Match>) => void
 }) {
-  const [openZones, setOpenZones] = useState<Record<string, boolean>>({});
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
 
-  const zones = useMemo(() => {
+  const groups = useMemo(() => {
+    if (!matches) return {};
     return matches.reduce((acc, match) => {
-        const zone = match.zone;
-        if (!acc[zone]) {
-        acc[zone] = [];
+        const key = match.round === 'Group Stage' ? match.zone : match.round;
+        if (!acc[key]) {
+        acc[key] = [];
         }
-        acc[zone].push(match);
+        acc[key].push(match);
         return acc;
     }, {} as Record<string, Match[]>);
   }, [matches]);
 
   useEffect(() => {
-    // Open the first zone by default
-    const firstZone = Object.keys(zones)[0];
-    if (firstZone) {
-      setOpenZones(prev => ({ ...prev, [firstZone]: true }));
+    // Open the first group by default
+    const firstGroup = Object.keys(groups)[0];
+    if (firstGroup) {
+      setOpenGroups(prev => ({ ...prev, [firstGroup]: true }));
     }
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [groups]);
 
-  const toggleZone = (zone: string) => {
-    setOpenZones(prev => ({...prev, [zone]: !prev[zone]}));
+  const toggleGroup = (group: string) => {
+    setOpenGroups(prev => ({...prev, [group]: !prev[group]}));
+  }
+
+  if (!matches || matches.length === 0) {
+    return null;
   }
 
   return (
     <div className="space-y-4">
-        {Object.entries(zones).map(([zone, zoneMatches]) => (
-        <Collapsible key={zone} open={openZones[zone] || false} onOpenChange={() => toggleZone(zone)}>
+        {Object.entries(groups).map(([groupName, groupMatches]) => (
+        <Collapsible key={groupName} open={openGroups[groupName] || false} onOpenChange={() => toggleGroup(groupName)}>
             <CollapsibleTrigger asChild>
             <div className="flex w-full items-center justify-between rounded-lg border p-4 cursor-pointer hover:bg-accent">
-                <h3 className="text-lg font-semibold">{zone}</h3>
+                <h3 className="text-lg font-semibold">{groupName}</h3>
                 <Button variant="ghost" size="sm">
-                {openZones[zone] ? <ChevronUp /> : <ChevronDown />}
+                {openGroups[groupName] ? <ChevronUp /> : <ChevronDown />}
                 </Button>
             </div>
             </CollapsibleTrigger>
@@ -580,7 +630,7 @@ function TournamentFixture({
                     </TableRow>
                 </TableHeader>
                 <TableBody>
-                    {zoneMatches.map(match => (
+                    {groupMatches.map(match => (
                         <TableRow key={match.matchId}>
                             <TableCell>
                                 <p>{getPlayerName(match.pair1.player1Id)}</p>
