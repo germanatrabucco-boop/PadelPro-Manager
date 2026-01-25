@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
@@ -75,6 +75,12 @@ import { Badge } from '@/components/ui/badge';
 
 const CLUB_ID = 'main-club-data';
 
+// Helper to create a consistent ID for a pair
+const getPairId = (pair: Pair) => {
+  return [pair.player1Id, pair.player2Id].sort().join('-');
+};
+
+
 export default function TournamentDetailPage() {
   const params = useParams();
   const router = useRouter();
@@ -86,7 +92,7 @@ export default function TournamentDetailPage() {
   const [courts, setCourts] = useState<Court[]>([]);
   const [registeredPairs, setRegisteredPairs] = useState<Pair[]>([]);
   const [allocatedCourts, setAllocatedCourts] = useState<string[]>([]);
-  const [fixture, setFixture] = useState<Match[] | null>(null);
+  const [currentFixture, setCurrentFixture] = useState<Match[] | null>(null);
 
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
@@ -122,7 +128,7 @@ export default function TournamentDetailPage() {
         setTournament(tournamentData);
         setRegisteredPairs(tournamentData.registeredPairs || []);
         setAllocatedCourts(tournamentData.allocatedCourtNames || []);
-        setFixture(tournamentData.fixture || null);
+        setCurrentFixture(tournamentData.fixture || null);
       } else {
         toast({ variant: 'destructive', title: 'Error', description: 'Tournament not found.' });
         router.push('/dashboard/tournaments');
@@ -204,13 +210,95 @@ export default function TournamentDetailPage() {
         fixture: result.fixture,
         status: 'in_progress',
       });
-      setFixture(result.fixture);
+      setCurrentFixture(result.fixture);
       setTournament(prev => prev ? { ...prev, fixture: result.fixture, status: 'in_progress' } : null);
 
       toast({ title: 'Fixture Generated!', description: 'The group stage has been created.' });
     } catch (error) {
       console.error('Fixture Generation Error:', error);
       toast({ variant: 'destructive', title: 'Fixture Generation Failed', description: 'Could not generate the fixture. Please try again.' });
+    } finally {
+      setIsGeneratingFixture(false);
+    }
+  };
+
+  const handleUpdateMatch = (matchId: string, newProps: Partial<Match>) => {
+    setCurrentFixture(prevFixture => {
+      if (!prevFixture) return null;
+      return prevFixture.map(match => 
+        match.matchId === matchId ? { ...match, ...newProps } : match
+      );
+    });
+  };
+
+  const handleGenerateKnockouts = async () => {
+    if (!currentFixture) {
+      toast({ variant: 'destructive', title: 'Error', description: 'No fixture available.' });
+      return;
+    }
+    
+    const groupStageMatches = currentFixture.filter(m => m.round === 'Group Stage');
+    if (groupStageMatches.some(m => !m.winner)) {
+      toast({ variant: 'destructive', title: 'Incomplete Results', description: 'Please select a winner for all group stage matches.' });
+      return;
+    }
+
+    setIsGeneratingFixture(true);
+
+    const zones = groupStageMatches.reduce((acc, match) => {
+      if (!acc[match.zone]) acc[match.zone] = [];
+      acc[match.zone].push(match);
+      return acc;
+    }, {} as Record<string, Match[]>);
+
+    const standings: Record<string, { pair: Pair, wins: number }[]> = {};
+
+    for (const zone in zones) {
+      const pairWins: Record<string, number> = {};
+      const pairsInZone: Record<string, Pair> = {};
+
+      zones[zone].forEach(match => {
+        const pair1Id = getPairId(match.pair1);
+        const pair2Id = getPairId(match.pair2);
+        
+        if (!pairWins[pair1Id]) { pairWins[pair1Id] = 0; pairsInZone[pair1Id] = match.pair1; }
+        if (!pairWins[pair2Id]) { pairWins[pair2Id] = 0; pairsInZone[pair2Id] = match.pair2; }
+
+        if (match.winner) {
+          const winnerId = getPairId(match.winner);
+          if(pairWins[winnerId] !== undefined) {
+             pairWins[winnerId]++;
+          }
+        }
+      });
+      
+      standings[zone] = Object.keys(pairWins).map(pairId => ({
+        pair: pairsInZone[pairId],
+        wins: pairWins[pairId],
+      })).sort((a, b) => b.wins - a.wins);
+    }
+
+    if (Object.keys(standings).length !== 2) {
+       toast({ variant: 'destructive', title: 'Error', description: 'Knockout generation currently supports exactly 2 zones.' });
+       setIsGeneratingFixture(false);
+       return;
+    }
+
+    const [zoneA, zoneB] = Object.keys(standings);
+    const quarterFinals: Match[] = [
+      { matchId: `QF-1-${tournamentId}`, round: 'Quarter-final', zone: 'Knockout', pair1: standings[zoneA][0].pair, pair2: standings[zoneB][1].pair },
+      { matchId: `QF-2-${tournamentId}`, round: 'Quarter-final', zone: 'Knockout', pair1: standings[zoneB][0].pair, pair2: standings[zoneA][1].pair },
+    ];
+    
+    const newFixture = [...currentFixture, ...quarterFinals];
+
+    try {
+      const tournamentRef = doc(firestore, 'tournaments', tournamentId);
+      await updateDoc(tournamentRef, { fixture: newFixture });
+      setCurrentFixture(newFixture);
+      toast({ title: 'Knockout Stage Generated', description: 'Quarter-final matches are ready.' });
+    } catch (error) {
+       toast({ variant: 'destructive', title: 'Error', description: 'Could not save the knockout stage.' });
     } finally {
       setIsGeneratingFixture(false);
     }
@@ -229,6 +317,10 @@ export default function TournamentDetailPage() {
   }
 
   const progressValue = (registeredPairs.length / tournament.maxAttendees) * 100;
+  
+  const groupStageMatches = useMemo(() => currentFixture?.filter(m => m.round === 'Group Stage') || [], [currentFixture]);
+  const knockoutMatches = useMemo(() => currentFixture?.filter(m => m.round !== 'Group Stage') || [], [currentFixture]);
+
 
   return (
     <div className="space-y-8">
@@ -269,9 +361,7 @@ export default function TournamentDetailPage() {
         </CardHeader>
       </Card>
       
-      {fixture ? (
-        <TournamentFixture fixture={fixture} getPlayerName={getPlayerName} />
-      ) : (
+      {!currentFixture && (
         <>
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
                 <div className="lg:col-span-2">
@@ -396,21 +486,64 @@ export default function TournamentDetailPage() {
             </div>
         </>
       )}
+
+      {currentFixture && (
+         <Card>
+            <CardHeader>
+            <CardTitle>Tournament Fixture</CardTitle>
+            <CardDescription>Group stage matches. Enter scores to determine who advances.</CardDescription>
+            </CardHeader>
+            <CardContent>
+                 <TournamentFixture 
+                    matches={groupStageMatches} 
+                    getPlayerName={getPlayerName}
+                    onMatchUpdate={handleUpdateMatch}
+                />
+
+                {knockoutMatches.length > 0 && (
+                    <div className="mt-8">
+                        <h3 className="text-xl font-semibold mb-4">Knockout Stage</h3>
+                        <TournamentFixture 
+                            matches={knockoutMatches}
+                            getPlayerName={getPlayerName}
+                            onMatchUpdate={handleUpdateMatch}
+                        />
+                    </div>
+                )}
+            </CardContent>
+             <CardFooter>
+                 <Button onClick={handleGenerateKnockouts} disabled={isGeneratingFixture}>
+                    {isGeneratingFixture ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                    Calculate Standings & Generate Knockouts
+                </Button>
+             </CardFooter>
+        </Card>
+      )}
     </div>
   );
 }
 
-function TournamentFixture({ fixture, getPlayerName }: { fixture: Match[], getPlayerName: (id: string) => string }) {
+function TournamentFixture({ 
+    matches, 
+    getPlayerName,
+    onMatchUpdate,
+}: { 
+    matches: Match[], 
+    getPlayerName: (id: string) => string,
+    onMatchUpdate: (matchId: string, newProps: Partial<Match>) => void
+}) {
   const [openZones, setOpenZones] = useState<Record<string, boolean>>({});
 
-  const zones = fixture.reduce((acc, match) => {
-    const zone = match.zone;
-    if (!acc[zone]) {
-      acc[zone] = [];
-    }
-    acc[zone].push(match);
-    return acc;
-  }, {} as Record<string, Match[]>);
+  const zones = useMemo(() => {
+    return matches.reduce((acc, match) => {
+        const zone = match.zone;
+        if (!acc[zone]) {
+        acc[zone] = [];
+        }
+        acc[zone].push(match);
+        return acc;
+    }, {} as Record<string, Match[]>);
+  }, [matches]);
 
   useEffect(() => {
     // Open the first zone by default
@@ -425,55 +558,73 @@ function TournamentFixture({ fixture, getPlayerName }: { fixture: Match[], getPl
   }
 
   return (
-    <div className="space-y-6">
-      <Card>
-        <CardHeader>
-          <CardTitle>Tournament Fixture</CardTitle>
-          <CardDescription>Group stage matches. Enter scores to determine who advances.</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          {Object.entries(zones).map(([zone, matches]) => (
-            <Collapsible key={zone} open={openZones[zone] || false} onOpenChange={() => toggleZone(zone)}>
-              <CollapsibleTrigger asChild>
-                <div className="flex w-full items-center justify-between rounded-lg border p-4 cursor-pointer hover:bg-accent">
-                  <h3 className="text-lg font-semibold">{zone}</h3>
-                  <Button variant="ghost" size="sm">
-                    {openZones[zone] ? <ChevronUp /> : <ChevronDown />}
-                  </Button>
-                </div>
-              </CollapsibleTrigger>
-              <CollapsibleContent className="p-2">
-                 <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>Pair 1</TableHead>
-                        <TableHead>Pair 2</TableHead>
-                        <TableHead className="w-[200px]">Score</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                        {matches.map(match => (
-                            <TableRow key={match.matchId}>
-                                <TableCell>
-                                    <p>{getPlayerName(match.pair1.player1Id)}</p>
-                                    <p className="text-xs text-muted-foreground">{getPlayerName(match.pair1.player2Id)}</p>
-                                </TableCell>
-                                <TableCell>
-                                    <p>{getPlayerName(match.pair2.player1Id)}</p>
-                                    <p className="text-xs text-muted-foreground">{getPlayerName(match.pair2.player2Id)}</p>
-                                </TableCell>
-                                <TableCell>
-                                    <Input placeholder="e.g., 6-2, 6-4" />
-                                </TableCell>
-                            </TableRow>
-                        ))}
-                    </TableBody>
-                  </Table>
-              </CollapsibleContent>
-            </Collapsible>
-          ))}
-        </CardContent>
-      </Card>
+    <div className="space-y-4">
+        {Object.entries(zones).map(([zone, zoneMatches]) => (
+        <Collapsible key={zone} open={openZones[zone] || false} onOpenChange={() => toggleZone(zone)}>
+            <CollapsibleTrigger asChild>
+            <div className="flex w-full items-center justify-between rounded-lg border p-4 cursor-pointer hover:bg-accent">
+                <h3 className="text-lg font-semibold">{zone}</h3>
+                <Button variant="ghost" size="sm">
+                {openZones[zone] ? <ChevronUp /> : <ChevronDown />}
+                </Button>
+            </div>
+            </CollapsibleTrigger>
+            <CollapsibleContent className="p-2">
+                <Table>
+                <TableHeader>
+                    <TableRow>
+                    <TableHead>Pair 1</TableHead>
+                    <TableHead>Pair 2</TableHead>
+                    <TableHead className="w-[150px]">Score</TableHead>
+                    <TableHead className="w-[250px]">Winner</TableHead>
+                    </TableRow>
+                </TableHeader>
+                <TableBody>
+                    {zoneMatches.map(match => (
+                        <TableRow key={match.matchId}>
+                            <TableCell>
+                                <p>{getPlayerName(match.pair1.player1Id)}</p>
+                                <p className="text-xs text-muted-foreground">{getPlayerName(match.pair1.player2Id)}</p>
+                            </TableCell>
+                            <TableCell>
+                                <p>{getPlayerName(match.pair2.player1Id)}</p>
+                                <p className="text-xs text-muted-foreground">{getPlayerName(match.pair2.player2Id)}</p>
+                            </TableCell>
+                            <TableCell>
+                                <Input 
+                                    placeholder="e.g., 6-2, 6-4" 
+                                    value={match.score || ''}
+                                    onChange={(e) => onMatchUpdate(match.matchId, { score: e.target.value })}
+                                />
+                            </TableCell>
+                            <TableCell>
+                                <Select
+                                    value={match.winner ? getPairId(match.winner) : ''}
+                                    onValueChange={(value) => {
+                                        const winnerPair = value === getPairId(match.pair1) ? match.pair1 : match.pair2;
+                                        onMatchUpdate(match.matchId, { winner: winnerPair });
+                                    }}
+                                >
+                                    <SelectTrigger>
+                                        <SelectValue placeholder="Select Winner" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value={getPairId(match.pair1)}>
+                                            {getPlayerName(match.pair1.player1Id)} / {getPlayerName(match.pair1.player2Id)}
+                                        </SelectItem>
+                                        <SelectItem value={getPairId(match.pair2)}>
+                                            {getPlayerName(match.pair2.player1Id)} / {getPlayerName(match.pair2.player2Id)}
+                                        </SelectItem>
+                                    </SelectContent>
+                                </Select>
+                            </TableCell>
+                        </TableRow>
+                    ))}
+                </TableBody>
+                </Table>
+            </CollapsibleContent>
+        </Collapsible>
+        ))}
     </div>
   )
 }
