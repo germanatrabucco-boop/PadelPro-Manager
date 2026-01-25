@@ -36,7 +36,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { useFirestore, useAuth } from "@/firebase";
-import { collection, onSnapshot, setDoc, doc } from "firebase/firestore";
+import { collection, onSnapshot, setDoc, doc, updateDoc } from "firebase/firestore";
 import { createUserWithEmailAndPassword } from "firebase/auth";
 import { useToast } from "@/hooks/use-toast";
 import { useForm } from "react-hook-form";
@@ -51,8 +51,17 @@ const playerSchema = z.object({
   name: z.string().min(1, "Name is required"),
   email: z.string().email(),
   password: z.string().min(6, "Password must be at least 6 characters"),
+  phone: z.string().optional(),
   preferredPosition: z.enum(["Drive", "Reves"]),
   category: z.enum(["C1", "C2", "C3", "C4", "C5", "C6", "C7", "C8"]),
+});
+
+const editPlayerSchema = z.object({
+  name: z.string().min(1, "Name is required"),
+  phone: z.string().optional(),
+  preferredPosition: z.enum(["Drive", "Reves"]),
+  category: z.enum(["C1", "C2", "C3", "C4", "C5", "C6", "C7", "C8"]),
+  status: z.enum(['Active', 'Inactive']),
 });
 
 export default function PlayersPage() {
@@ -164,7 +173,7 @@ export default function PlayersPage() {
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
                           <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                          <DropdownMenuItem>Edit</DropdownMenuItem>
+                          <EditPlayerDialog player={player} />
                           <DropdownMenuItem>View History</DropdownMenuItem>
                           <DropdownMenuItem className="text-destructive focus:text-destructive">Delete</DropdownMenuItem>
                         </DropdownMenuContent>
@@ -194,6 +203,7 @@ function AddPlayerDialog() {
       name: "",
       email: "",
       password: "",
+      phone: "",
     },
   });
 
@@ -210,6 +220,7 @@ function AddPlayerDialog() {
       const userProfile: Omit<UserProfile, 'id'> = {
         name: values.name,
         email: values.email,
+        phone: values.phone,
         type: 'Jugador',
         status: 'Active',
         category: values.category,
@@ -256,6 +267,9 @@ function AddPlayerDialog() {
             <FormField control={form.control} name="email" render={({ field }) => (
               <FormItem><FormLabel>Email</FormLabel><FormControl><Input type="email" placeholder="player@example.com" {...field} /></FormControl><FormMessage /></FormItem>
             )} />
+             <FormField control={form.control} name="phone" render={({ field }) => (
+              <FormItem><FormLabel>Phone</FormLabel><FormControl><Input type="tel" placeholder="+34 600 000 000" {...field} /></FormControl><FormMessage /></FormItem>
+            )} />
              <FormField control={form.control} name="password" render={({ field }) => (
               <FormItem><FormLabel>Password</FormLabel><FormControl><Input type="password" placeholder="••••••••" {...field} /></FormControl><FormMessage /></FormItem>
             )} />
@@ -293,6 +307,120 @@ function AddPlayerDialog() {
               <Button type="submit" disabled={isSubmitting}>
                 {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                 {isSubmitting ? "Adding..." : "Add Player"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </Form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function EditPlayerDialog({ player }: { player: UserProfile }) {
+  const [open, setOpen] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const firestore = useFirestore();
+  const { toast } = useToast();
+
+  const form = useForm<z.infer<typeof editPlayerSchema>>({
+    resolver: zodResolver(editPlayerSchema),
+    defaultValues: {
+      name: player.name,
+      phone: player.phone || "",
+      preferredPosition: player.preferredPosition,
+      category: player.category,
+      status: player.status,
+    },
+  });
+
+  const onSubmit = async (values: z.infer<typeof editPlayerSchema>) => {
+    if (!firestore) {
+      toast({ variant: "destructive", title: "Error", description: "Firebase not configured." });
+      return;
+    }
+    setIsSubmitting(true);
+    try {
+      const playerRef = doc(firestore, "users", player.id);
+      await updateDoc(playerRef, {
+        ...values,
+        phone: values.phone || "",
+      });
+      toast({ title: "Player Updated", description: `${values.name}'s profile has been updated.` });
+      setOpen(false);
+    } catch (error: any) {
+      toast({ variant: "destructive", title: "Update Failed", description: "An error occurred while updating the player." });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
+          Edit
+        </DropdownMenuItem>
+      </DialogTrigger>
+      <DialogContent className="sm:max-w-[425px]">
+        <DialogHeader>
+          <DialogTitle>Edit Player</DialogTitle>
+          <p className="text-sm text-muted-foreground">{player.email}</p>
+        </DialogHeader>
+        <Form {...form}>
+          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+            <FormField control={form.control} name="name" render={({ field }) => (
+              <FormItem><FormLabel>Full Name</FormLabel><FormControl><Input placeholder="John Doe" {...field} /></FormControl><FormMessage /></FormItem>
+            )} />
+            <FormField control={form.control} name="phone" render={({ field }) => (
+              <FormItem><FormLabel>Phone</FormLabel><FormControl><Input type="tel" placeholder="+34 600 000 000" {...field} /></FormControl><FormMessage /></FormItem>
+            )} />
+            <div className="grid grid-cols-2 gap-4">
+              <FormField control={form.control} name="preferredPosition" render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Position</FormLabel>
+                  <Select onValueChange={field.onChange} defaultValue={field.value}>
+                    <FormControl><SelectTrigger><SelectValue placeholder="Select position" /></SelectTrigger></FormControl>
+                    <SelectContent>
+                      <SelectItem value="Drive">Drive</SelectItem>
+                      <SelectItem value="Reves">Reves</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <FormMessage />
+                </FormItem>
+              )} />
+              <FormField control={form.control} name="category" render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Category</FormLabel>
+                  <Select onValueChange={field.onChange} defaultValue={field.value}>
+                    <FormControl><SelectTrigger><SelectValue placeholder="Select category" /></SelectTrigger></FormControl>
+                    <SelectContent>
+                      {Array.from({ length: 8 }, (_, i) => `C${i + 1}`).map(cat => (
+                        <SelectItem key={cat} value={cat}>{cat}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <FormMessage />
+                </FormItem>
+              )} />
+            </div>
+             <FormField control={form.control} name="status" render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Status</FormLabel>
+                  <Select onValueChange={field.onChange} defaultValue={field.value}>
+                    <FormControl><SelectTrigger><SelectValue placeholder="Select status" /></SelectTrigger></FormControl>
+                    <SelectContent>
+                      <SelectItem value="Active">Active</SelectItem>
+                      <SelectItem value="Inactive">Inactive</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <FormMessage />
+                </FormItem>
+              )} />
+            <DialogFooter>
+              <DialogClose asChild><Button variant="outline">Cancel</Button></DialogClose>
+              <Button type="submit" disabled={isSubmitting}>
+                {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                {isSubmitting ? "Saving..." : "Save Changes"}
               </Button>
             </DialogFooter>
           </form>
