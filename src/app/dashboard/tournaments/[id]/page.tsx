@@ -249,8 +249,10 @@ export default function TournamentDetailPage() {
     setIsGeneratingFixture(true);
 
     const zones = groupStageMatches.reduce((acc, match) => {
-      if (!acc[match.zone]) acc[match.zone] = [];
-      acc[match.zone].push(match);
+      if (match.zone && !acc[match.zone]) {
+        acc[match.zone] = [];
+      }
+      if(match.zone) acc[match.zone].push(match);
       return acc;
     }, {} as Record<string, Match[]>);
 
@@ -313,19 +315,19 @@ export default function TournamentDetailPage() {
       toast({ variant: 'destructive', title: 'Error', description: 'No fixture available.' });
       return;
     }
-
+  
     const currentRoundMatches = currentFixture.filter(m => m.round === currentRound);
     if (currentRoundMatches.length === 0 || currentRoundMatches.some(m => !m.winner)) {
       toast({ variant: 'destructive', title: 'Incomplete Results', description: `Please select a winner for all ${currentRound.toLowerCase().replace('-', ' ')} matches.` });
       return;
     }
-
+  
     setIsGeneratingFixture(true);
     
     const winners = currentRoundMatches.map(m => m.winner!);
     let nextRoundMatches: Match[] = [];
     const nextRound = 'Semi-final';
-
+  
     // Create pairings for the next round
     for (let i = 0; i < winners.length; i += 2) {
         if(winners[i+1]){
@@ -339,6 +341,7 @@ export default function TournamentDetailPage() {
         }
     }
     
+    // Filter out any existing semi-final or final matches to prevent duplicates
     const roundsToKeep = ['Group Stage', 'Quarter-final'];
     const existingMatches = currentFixture.filter(m => roundsToKeep.includes(m.round));
     const newFixture = [...existingMatches, ...nextRoundMatches];
@@ -586,10 +589,10 @@ function TournamentFixture({
     if (!matches) return {};
     return matches.reduce((acc, match) => {
         const key = match.round === 'Group Stage' ? match.zone : match.round;
-        if (!acc[key]) {
-        acc[key] = [];
+        if (key && !acc[key]) {
+            acc[key] = [];
         }
-        acc[key].push(match);
+        if (key) acc[key].push(match);
         return acc;
     }, {} as Record<string, Match[]>);
   }, [matches]);
@@ -610,74 +613,92 @@ function TournamentFixture({
     return null;
   }
 
+  const roundOrder = ['Group Stage', 'Quarter-final', 'Semi-final', 'Final'];
+
+  const sortedGroupNames = Object.keys(groups).sort((a, b) => {
+    const aIsGroupStage = a.startsWith('Zone');
+    const bIsGroupStage = b.startsWith('Zone');
+    if (aIsGroupStage && !bIsGroupStage) return -1;
+    if (!aIsGroupStage && bIsGroupStage) return 1;
+    if (aIsGroupStage && bIsGroupStage) return a.localeCompare(b);
+  
+    const aIndex = roundOrder.indexOf(a);
+    const bIndex = roundOrder.indexOf(b);
+    return aIndex - bIndex;
+  });
+
+
   return (
     <div className="space-y-4">
-        {Object.entries(groups).map(([groupName, groupMatches]) => (
-        <Collapsible key={groupName} open={openGroups[groupName] || false} onOpenChange={() => toggleGroup(groupName)}>
-            <CollapsibleTrigger asChild>
-            <div className="flex w-full items-center justify-between rounded-lg border p-4 cursor-pointer hover:bg-accent">
-                <h3 className="text-lg font-semibold">{groupName}</h3>
-                <Button variant="ghost" size="sm">
-                {openGroups[groupName] ? <ChevronUp /> : <ChevronDown />}
-                </Button>
-            </div>
-            </CollapsibleTrigger>
-            <CollapsibleContent className="p-2">
-                <Table>
-                <TableHeader>
-                    <TableRow>
-                    <TableHead>Pair 1</TableHead>
-                    <TableHead>Pair 2</TableHead>
-                    <TableHead className="w-[150px]">Score</TableHead>
-                    <TableHead className="w-[250px]">Winner</TableHead>
-                    </TableRow>
-                </TableHeader>
-                <TableBody>
-                    {groupMatches.map(match => (
-                        <TableRow key={match.matchId}>
-                            <TableCell>
-                                <p>{getPlayerName(match.pair1.player1Id)}</p>
-                                <p className="text-xs text-muted-foreground">{getPlayerName(match.pair1.player2Id)}</p>
-                            </TableCell>
-                            <TableCell>
-                                <p>{getPlayerName(match.pair2.player1Id)}</p>
-                                <p className="text-xs text-muted-foreground">{getPlayerName(match.pair2.player2Id)}</p>
-                            </TableCell>
-                            <TableCell>
-                                <Input 
-                                    placeholder="e.g., 6-2, 6-4" 
-                                    value={match.score || ''}
-                                    onChange={(e) => onMatchUpdate(match.matchId, { score: e.target.value })}
-                                />
-                            </TableCell>
-                            <TableCell>
-                                <Select
-                                    value={match.winner ? getPairId(match.winner) : ''}
-                                    onValueChange={(value) => {
-                                        const winnerPair = value === getPairId(match.pair1) ? match.pair1 : match.pair2;
-                                        onMatchUpdate(match.matchId, { winner: winnerPair });
-                                    }}
-                                >
-                                    <SelectTrigger>
-                                        <SelectValue placeholder="Select Winner" />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        <SelectItem value={getPairId(match.pair1)}>
-                                            {getPlayerName(match.pair1.player1Id)} / {getPlayerName(match.pair1.player2Id)}
-                                        </SelectItem>
-                                        <SelectItem value={getPairId(match.pair2)}>
-                                            {getPlayerName(match.pair2.player1Id)} / {getPlayerName(match.pair2.player2Id)}
-                                        </SelectItem>
-                                    </SelectContent>
-                                </Select>
-                            </TableCell>
+        {sortedGroupNames.map((groupName) => {
+            const groupMatches = groups[groupName];
+            return (
+            <Collapsible key={groupName} open={openGroups[groupName] || false} onOpenChange={() => toggleGroup(groupName)}>
+                <CollapsibleTrigger asChild>
+                <div className="flex w-full items-center justify-between rounded-lg border p-4 cursor-pointer hover:bg-accent">
+                    <h3 className="text-lg font-semibold">{groupName}</h3>
+                    <Button variant="ghost" size="sm">
+                    {openGroups[groupName] ? <ChevronUp /> : <ChevronDown />}
+                    </Button>
+                </div>
+                </CollapsibleTrigger>
+                <CollapsibleContent className="p-2">
+                    <Table>
+                    <TableHeader>
+                        <TableRow>
+                        <TableHead>Pair 1</TableHead>
+                        <TableHead>Pair 2</TableHead>
+                        <TableHead className="w-[150px]">Score</TableHead>
+                        <TableHead className="w-[250px]">Winner</TableHead>
                         </TableRow>
-                    ))}
-                </TableBody>
-                </Table>
-            </CollapsibleContent>
-        </Collapsible>
-        ))}
+                    </TableHeader>
+                    <TableBody>
+                        {groupMatches.map(match => (
+                            <TableRow key={match.matchId}>
+                                <TableCell>
+                                    <p>{getPlayerName(match.pair1.player1Id)}</p>
+                                    <p className="text-xs text-muted-foreground">{getPlayerName(match.pair1.player2Id)}</p>
+                                </TableCell>
+                                <TableCell>
+                                    <p>{getPlayerName(match.pair2.player1Id)}</p>
+                                    <p className="text-xs text-muted-foreground">{getPlayerName(match.pair2.player2Id)}</p>
+                                </TableCell>
+                                <TableCell>
+                                    <Input 
+                                        placeholder="e.g., 6-2, 6-4" 
+                                        value={match.score || ''}
+                                        onChange={(e) => onMatchUpdate(match.matchId, { score: e.target.value })}
+                                    />
+                                </TableCell>
+                                <TableCell>
+                                    <Select
+                                        value={match.winner ? getPairId(match.winner) : ''}
+                                        onValueChange={(value) => {
+                                            const winnerPair = value === getPairId(match.pair1) ? match.pair1 : match.pair2;
+                                            onMatchUpdate(match.matchId, { winner: winnerPair });
+                                        }}
+                                    >
+                                        <SelectTrigger>
+                                            <SelectValue placeholder="Select Winner" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value={getPairId(match.pair1)}>
+                                                {getPlayerName(match.pair1.player1Id)} / {getPlayerName(match.pair1.player2Id)}
+                                            </SelectItem>
+                                            <SelectItem value={getPairId(match.pair2)}>
+                                                {getPlayerName(match.pair2.player1Id)} / {getPlayerName(match.pair2.player2Id)}
+                                            </SelectItem>
+                                        </SelectContent>
+                                    </Select>
+                                </TableCell>
+                            </TableRow>
+                        ))}
+                    </TableBody>
+                    </Table>
+                </CollapsibleContent>
+            </Collapsible>
+            )
+        })}
     </div>
   )
 }
