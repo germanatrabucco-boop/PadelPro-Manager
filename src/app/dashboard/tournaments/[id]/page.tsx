@@ -105,7 +105,7 @@ export default function TournamentDetailPage() {
   const [showGuestForm, setShowGuestForm] = useState(false);
 
   const tournamentId = params.id as string;
-
+  
   const groupStageMatches = useMemo(() => currentFixture?.filter(m => m.round === 'Group Stage') || [], [currentFixture]);
   const knockoutMatches = useMemo(() => currentFixture?.filter(m => m.round !== 'Group Stage') || [], [currentFixture]);
 
@@ -127,7 +127,7 @@ export default function TournamentDetailPage() {
       const tournamentSnap = await getDoc(tournamentRef);
       if (tournamentSnap.exists()) {
         const data = tournamentSnap.data();
-        const tournamentData = { id: tournamentId, ...data } as Tournament;
+        const tournamentData = { id: tournamentSnap.id, ...data } as Tournament;
         setTournament(tournamentData);
         setRegisteredPairs(tournamentData.registeredPairs || []);
         setAllocatedCourts(tournamentData.allocatedCourtNames || []);
@@ -201,7 +201,7 @@ export default function TournamentDetailPage() {
   }
 
   const handleGenerateFixture = async () => {
-    if (!firestore || !tournament || allocatedCourts.length === 0 || registeredPairs.length < 2) {
+    if (!firestore || !tournamentId || allocatedCourts.length === 0 || registeredPairs.length < 2) {
       toast({ variant: 'destructive', title: 'Cannot Generate Fixture', description: 'Please allocate at least one court and register at least two pairs.' });
       return;
     }
@@ -213,8 +213,11 @@ export default function TournamentDetailPage() {
         fixture: result.fixture,
         status: 'in_progress',
       });
-      setCurrentFixture(result.fixture);
-      setTournament(prev => prev ? { ...prev, fixture: result.fixture, status: 'in_progress' } : null);
+      
+      // Update state directly after successful save
+      const updatedFixture = result.fixture;
+      setCurrentFixture(updatedFixture);
+      setTournament(prev => prev ? { ...prev, fixture: updatedFixture, status: 'in_progress' } : null);
 
       toast({ title: 'Fixture Generated!', description: 'The group stage has been created.' });
     } catch (error) {
@@ -317,16 +320,20 @@ export default function TournamentDetailPage() {
     }
   
     const currentRoundMatches = currentFixture.filter(m => m.round === currentRound);
-    if (currentRoundMatches.length === 0 || currentRoundMatches.some(m => !m.winner)) {
+    
+    // De-duplicate matches from the current round to handle corrupted data
+    const uniqueCurrentRoundMatches = Array.from(new Map(currentRoundMatches.map(m => [m.matchId, m])).values());
+
+    if (uniqueCurrentRoundMatches.length === 0 || uniqueCurrentRoundMatches.some(m => !m.winner)) {
       toast({ variant: 'destructive', title: 'Incomplete Results', description: `Please select a winner for all ${currentRound.toLowerCase().replace('-', ' ')} matches.` });
       return;
     }
   
     setIsGeneratingFixture(true);
     
-    const winners = currentRoundMatches.map(m => m.winner!);
-    let nextRoundMatches: Match[] = [];
+    const winners = uniqueCurrentRoundMatches.map(m => m.winner!);
     const nextRound = 'Semi-final';
+    let nextRoundMatches: Match[] = [];
   
     // Create pairings for the next round
     for (let i = 0; i < winners.length; i += 2) {
@@ -341,10 +348,15 @@ export default function TournamentDetailPage() {
         }
     }
     
-    // Filter out any existing semi-final or final matches to prevent duplicates
-    const roundsToKeep = ['Group Stage', 'Quarter-final'];
-    const existingMatches = currentFixture.filter(m => roundsToKeep.includes(m.round));
-    const newFixture = [...existingMatches, ...nextRoundMatches];
+    // Rebuild the fixture to be idempotent and clean up corrupted data.
+    // First, get all matches from previous rounds.
+    const previousRoundsToKeep = ['Group Stage', 'Quarter-final'];
+    const previousRoundsMatches = currentFixture.filter(m => previousRoundsToKeep.includes(m.round));
+    
+    // De-duplicate the matches from previous rounds.
+    const uniquePreviousRoundsMatches = Array.from(new Map(previousRoundsMatches.map(item => [item.matchId, item])).values());
+    
+    const newFixture = [...uniquePreviousRoundsMatches, ...nextRoundMatches];
     
     try {
       const tournamentRef = doc(firestore, 'tournaments', tournamentId);
@@ -632,6 +644,8 @@ function TournamentFixture({
     <div className="space-y-4">
         {sortedGroupNames.map((groupName) => {
             const groupMatches = groups[groupName];
+            // De-duplicate matches right before rendering them to prevent crashes from corrupted data.
+            const uniqueGroupMatches = Array.from(new Map(groupMatches.map(item => [item.matchId, item])).values());
             return (
             <Collapsible key={groupName} open={openGroups[groupName] || false} onOpenChange={() => toggleGroup(groupName)}>
                 <CollapsibleTrigger asChild>
@@ -653,7 +667,7 @@ function TournamentFixture({
                         </TableRow>
                     </TableHeader>
                     <TableBody>
-                        {groupMatches.map(match => (
+                        {uniqueGroupMatches.map(match => (
                             <TableRow key={match.matchId}>
                                 <TableCell>
                                     <p>{getPlayerName(match.pair1.player1Id)}</p>
