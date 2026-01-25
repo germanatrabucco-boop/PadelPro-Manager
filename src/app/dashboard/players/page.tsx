@@ -131,6 +131,7 @@ export default function PlayersPage() {
                   <TableHead>Status</TableHead>
                   <TableHead>Category</TableHead>
                   <TableHead className="text-right">Bookings</TableHead>
+                  <TableHead className="text-right">Points</TableHead>
                   <TableHead>
                     <span className="sr-only">Actions</span>
                   </TableHead>
@@ -163,6 +164,7 @@ export default function PlayersPage() {
                     </TableCell>
                     <TableCell>{player.category}</TableCell>
                     <TableCell className="text-right">{player.bookings || 0}</TableCell>
+                    <TableCell className="text-right font-medium">{player.individualPoints || 0}</TableCell>
                     <TableCell>
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
@@ -341,13 +343,7 @@ function EditPlayerDialog({ player }: { player: UserProfile }) {
     setIsSubmitting(true);
     try {
       const playerRef = doc(firestore, "users", player.id);
-      await updateDoc(playerRef, {
-        name: values.name,
-        phone: values.phone || "",
-        preferredPosition: values.preferredPosition,
-        category: values.category,
-        status: values.status,
-      });
+      await updateDoc(playerRef, values);
       toast({ title: "Player Updated", description: `${values.name}'s profile has been updated.` });
       setOpen(false);
     } catch (error: any) {
