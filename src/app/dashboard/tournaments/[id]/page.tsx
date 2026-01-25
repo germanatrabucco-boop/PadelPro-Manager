@@ -208,7 +208,7 @@ export default function TournamentDetailPage() {
     setIsGeneratingFixture(true);
     try {
       const result = await generateFixture({ pairs: registeredPairs, courts: allocatedCourts });
-      const tournamentRef = doc(firestore, 'tournaments', tournament.id);
+      const tournamentRef = doc(firestore, 'tournaments', tournamentId);
       await updateDoc(tournamentRef, {
         fixture: result.fixture,
         status: 'in_progress',
@@ -293,7 +293,8 @@ export default function TournamentDetailPage() {
       { matchId: `QF-2-${tournamentId}`, round: 'Quarter-final', zone: 'Knockout', pair1: standings[zoneB][0].pair, pair2: standings[zoneA][1].pair },
     ];
     
-    const newFixture = [...currentFixture, ...quarterFinals];
+    const groupStageMatchesOnly = currentFixture.filter(m => m.round === 'Group Stage');
+    const newFixture = [...groupStageMatchesOnly, ...quarterFinals];
 
     try {
       const tournamentRef = doc(firestore, 'tournaments', tournamentId);
@@ -338,7 +339,9 @@ export default function TournamentDetailPage() {
         }
     }
     
-    const newFixture = [...currentFixture, ...nextRoundMatches];
+    const roundsToKeep = ['Group Stage', 'Quarter-final'];
+    const existingMatches = currentFixture.filter(m => roundsToKeep.includes(m.round));
+    const newFixture = [...existingMatches, ...nextRoundMatches];
     
     try {
       const tournamentRef = doc(firestore, 'tournaments', tournamentId);
@@ -410,7 +413,7 @@ export default function TournamentDetailPage() {
       </Card>
       
       {!currentFixture && (
-        <>
+        <div className="space-y-8">
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
                 <div className="lg:col-span-2">
                 <Card>
@@ -532,7 +535,7 @@ export default function TournamentDetailPage() {
                     {isGeneratingFixture ? 'Generating...' : 'Generate Fixture'}
                 </Button>
             </div>
-        </>
+        </div>
       )}
 
       {currentFixture && (
