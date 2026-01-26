@@ -41,7 +41,10 @@ export const FirebaseProvider = ({
   useEffect(() => {
     const unsubscribe = firebaseAuth.onAuthStateChanged((user) => {
       setUser(user);
-      if (!user && pathname !== '/login') {
+      
+      const isPublicPath = pathname.startsWith('/login') || pathname.startsWith('/tournaments/');
+      
+      if (!user && !isPublicPath) {
         router.push('/login');
       }
     });
