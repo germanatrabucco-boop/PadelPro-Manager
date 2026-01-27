@@ -427,11 +427,13 @@ export default function TournamentDetailPage() {
   }
 
   const handlePublish = () => {
-    window.open(`/tournaments/${tournamentId}/fixture`, '_blank');
+    const publicUrl = `${window.location.origin}/tournaments/${tournamentId}/fixture`;
+    window.open(publicUrl, '_blank');
   };
   
   const handleShareRegistration = () => {
-    window.open(`/tournaments/${tournamentId}/register`, '_blank');
+    const publicUrl = `${window.location.origin}/tournaments/${tournamentId}/register`;
+    window.open(publicUrl, '_blank');
   };
 
   if (isLoading || !tournament) {
