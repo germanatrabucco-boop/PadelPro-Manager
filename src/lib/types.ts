@@ -2,7 +2,7 @@ export type UserRole = 'Club Administrador' | 'Recepción' | 'Profesor' | 'Jugad
 
 export type Pair = {
   player1Id: string;
-  player2Id: string;
+  player2Id?: string | null;
 };
 
 export type Match = {
@@ -64,3 +64,5 @@ export type Court = {
   location: string;
   features: string[];
 }
+
+    

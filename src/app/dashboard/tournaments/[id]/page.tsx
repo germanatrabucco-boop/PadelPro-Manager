@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
@@ -35,6 +36,7 @@ import {
   Shuffle,
   CheckCircle,
   Share2,
+  UserPlus,
 } from 'lucide-react';
 import { Progress } from '@/components/ui/progress';
 import { Separator } from '@/components/ui/separator';
@@ -85,19 +87,20 @@ export default function TournamentDetailPage() {
   const { toast } = useToast();
 
   const tournamentId = params.id as string;
+
   const [tournament, setTournament] = useState<Tournament | null>(null);
   const [players, setPlayers] = useState<UserProfile[]>([]);
   const [courts, setCourts] = useState<Court[]>([]);
-  
-  const hasGroupStage = useMemo(() => tournament?.fixture?.some(m => m.round === 'Group Stage') || false, [tournament]);
-  const hasQuarterFinals = useMemo(() => tournament?.fixture?.some(m => m.round === 'Quarter-final') || false, [tournament]);
-  const hasSemiFinals = useMemo(() => tournament?.fixture?.some(m => m.round === 'Semi-final') || false, [tournament]);
-  const hasFinal = useMemo(() => tournament?.fixture?.some(m => m.round === 'Final') || false, [tournament]);
   
   // Local state for UI management before saving to Firestore
   const [registeredPairs, setRegisteredPairs] = useState<Pair[]>([]);
   const [allocatedCourts, setAllocatedCourts] = useState<string[]>([]);
   const [currentFixture, setCurrentFixture] = useState<Match[] | null>(null);
+
+  const hasGroupStage = useMemo(() => currentFixture?.some(m => m.round === 'Group Stage') || false, [currentFixture]);
+  const hasQuarterFinals = useMemo(() => currentFixture?.some(m => m.round === 'Quarter-final') || false, [currentFixture]);
+  const hasSemiFinals = useMemo(() => currentFixture?.some(m => m.round === 'Semi-final') || false, [currentFixture]);
+  const hasFinal = useMemo(() => currentFixture?.some(m => m.round === 'Final') || false, [currentFixture]);
 
   // Loading states
   const [isLoading, setIsLoading] = useState(true);
@@ -195,11 +198,10 @@ export default function TournamentDetailPage() {
     if (!firestore || !tournament) return;
     setIsSaving(true);
     try {
-      const tournamentRef = doc(firestore, 'tournaments', tournament.id);
+      const tournamentRef = doc(firestore, 'tournaments', tournamentId);
       await updateDoc(tournamentRef, {
         registeredPairs: registeredPairs,
         allocatedCourtNames: allocatedCourts,
-        // No need to update currentAttendees, it's derived from registeredPairs.length
       });
        setTournament(prev => prev ? { ...prev, registeredPairs, allocatedCourtNames } : null);
       toast({ title: 'Success', description: 'Tournament details saved.' });
@@ -241,7 +243,8 @@ export default function TournamentDetailPage() {
   const handleUpdateMatch = (matchId: string, newProps: Partial<Match>) => {
     setCurrentFixture(prevFixture => {
       if (!prevFixture) return null;
-      return prevFixture.map(match => 
+      const uniqueMatches = Array.from(new Map(prevFixture.map(item => [item.matchId, item])).values());
+      return uniqueMatches.map(match => 
         match.matchId === matchId ? { ...match, ...newProps } : match
       );
     });
@@ -281,6 +284,7 @@ export default function TournamentDetailPage() {
         const pairsInZone: Record<string, Pair> = {};
 
         zones[zone].forEach(match => {
+          if (!match.pair1 || !match.pair2) return;
           const pair1Id = getPairId(match.pair1);
           const pair2Id = getPairId(match.pair2);
           if (!pairWins[pair1Id]) { pairWins[pair1Id] = 0; pairsInZone[pair1Id] = match.pair1; }
@@ -324,9 +328,12 @@ export default function TournamentDetailPage() {
     // Filter out old matches of the new round and subsequent rounds
     const previousRounds = ['Group Stage', 'Quarter-final', 'Semi-final', 'Final'];
     const newRoundIndex = previousRounds.indexOf(newRound);
-    const roundsToKeep = previousRounds.slice(0, newRoundIndex);
     
-    const fixtureToKeep = currentFixture.filter(m => roundsToKeep.includes(m.round));
+    const fixtureToKeep = currentFixture.filter(m => {
+        const matchRoundIndex = previousRounds.indexOf(m.round);
+        return matchRoundIndex < newRoundIndex;
+    });
+
     const newFixture = [...fixtureToKeep, ...nextRoundMatches];
     
     try {
@@ -361,7 +368,7 @@ export default function TournamentDetailPage() {
         const tournamentPlayerPoints = new Map<string, number>();
 
         const getLoser = (match: Match) => {
-            if (!match.winner) return null;
+            if (!match.winner || !match.pair1 || !match.pair2) return null;
             return getPairId(match.pair1) === getPairId(match.winner) ? match.pair2 : match.pair1;
         };
 
@@ -369,7 +376,7 @@ export default function TournamentDetailPage() {
         tournament.fixture.forEach(match => {
             const loser = getLoser(match);
             if (loser) {
-                const loserIds = [loser.player1Id, loser.player2Id];
+                const loserIds = [loser.player1Id, loser.player2Id].filter(Boolean) as string[];
                 let points = 0;
                 if (match.round === 'Final') points = pointValues.finalist;
                 else if (match.round === 'Semi-final') points = pointValues.semifinalist;
@@ -384,7 +391,7 @@ export default function TournamentDetailPage() {
         // Award points to the champion
         const finalMatch = tournament.fixture.find(m => m.round === 'Final');
         if (finalMatch && finalMatch.winner) {
-            const winnerIds = [finalMatch.winner.player1Id, finalMatch.winner.player2Id];
+            const winnerIds = [finalMatch.winner.player1Id, finalMatch.winner.player2Id].filter(Boolean) as string[];
             winnerIds.forEach(id => tournamentPlayerPoints.set(id, pointValues.champion));
         }
 
@@ -421,6 +428,10 @@ export default function TournamentDetailPage() {
   const handlePublish = () => {
     window.open(`/tournaments/${tournamentId}`, '_blank');
   };
+  
+  const handleShareRegistration = () => {
+    window.open(`/tournaments/${tournamentId}/register`, '_blank');
+  };
 
   if (isLoading || !tournament) {
     return (
@@ -454,6 +465,20 @@ export default function TournamentDetailPage() {
               <CardDescription className="mt-1">{`${tournament.genderCategory} - ${tournament.skillCategory}`}</CardDescription>
             </div>
              <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2">
+                  {tournament.status === 'open_for_registration' && (
+                      <Button variant="outline" onClick={handleShareRegistration}>
+                          <UserPlus className="mr-2 h-4 w-4" />
+                          Share Registration
+                      </Button>
+                  )}
+                  {currentFixture && (
+                      <Button variant="outline" onClick={handlePublish}>
+                          <Share2 className="mr-2 h-4 w-4" />
+                          Share Fixture
+                      </Button>
+                  )}
+              </div>
                 <Badge variant={tournament.status === 'open_for_registration' ? 'default' : (tournament.status === 'in_progress' ? 'secondary' : 'outline')}>{tournament.status.replace(/_/g, ' ')}</Badge>
                 <div className="text-right">
                     <p className="text-sm text-muted-foreground">{new Date(tournament.startDate).toLocaleDateString()} - {new Date(tournament.endDate).toLocaleDateString()}</p>
@@ -547,7 +572,7 @@ export default function TournamentDetailPage() {
                         {registeredPairs.map((pair, index) => (
                             <TableRow key={index}>
                             <TableCell>{getPlayerName(pair.player1Id)}</TableCell>
-                            <TableCell>{getPlayerName(pair.player2Id)}</TableCell>
+                            <TableCell>{pair.player2Id ? getPlayerName(pair.player2Id) : <Badge variant="secondary">Looking for partner</Badge>}</TableCell>
                             <TableCell className="text-right">
                                 <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => handleRemovePair(index)}>
                                 <Trash2 className="h-4 w-4" />
@@ -604,12 +629,6 @@ export default function TournamentDetailPage() {
                     <CardTitle>Tournament Fixture</CardTitle>
                     <CardDescription>Enter scores and select winners to determine who advances.</CardDescription>
                 </div>
-                {currentFixture && (
-                    <Button variant="outline" onClick={handlePublish}>
-                        <Share2 className="mr-2 h-4 w-4" />
-                        Share Fixture
-                    </Button>
-                )}
             </CardHeader>
             <CardContent>
                  <TournamentFixture 
@@ -743,3 +762,5 @@ function AddGuestPlayerForm({ onCancel, onGuestAdded }: { onCancel: () => void; 
     </Form>
   );
 }
+
+    

@@ -39,17 +39,7 @@
         },
         "category": {
           "type": "string",
-          "description": "The player's skill category.",
-          "enum": [
-            "C1",
-            "C2",
-            "C3",
-            "C4",
-            "C5",
-            "C6",
-            "C7",
-            "C8"
-          ]
+          "description": "The player's skill category."
         },
         "individualPoints": {
           "type": "number",
@@ -358,7 +348,7 @@
         },
         "registeredPairs": {
           "type": "array",
-          "description": "List of pairs registered in the tournament, identified by user IDs.",
+          "description": "List of pairs registered in the tournament. A pair is incomplete if player2Id is missing.",
           "items": {
             "type": "object",
             "properties": {
@@ -366,12 +356,12 @@
                 "type": "string"
               },
               "player2Id": {
-                "type": "string"
+                "type": "string",
+                "description": "The ID of the second player. If missing, the first player is looking for a partner."
               }
             },
             "required": [
-              "player1Id",
-              "player2Id"
+              "player1Id"
             ]
           }
         },
@@ -473,3 +463,5 @@
     }
   }
 }
+
+    
