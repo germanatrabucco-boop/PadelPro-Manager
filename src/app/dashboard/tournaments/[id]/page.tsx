@@ -37,6 +37,7 @@ import {
   CheckCircle,
   Share2,
   UserPlus,
+  Euro,
 } from 'lucide-react';
 import { Progress } from '@/components/ui/progress';
 import { Separator } from '@/components/ui/separator';
@@ -486,12 +487,21 @@ export default function TournamentDetailPage() {
                 </div>
             </div>
           </div>
-          <div className="mt-4">
-            <div className="flex justify-between text-sm mb-1">
-                <span className="font-medium">Participants</span>
-                <span>{registeredPairs.length} / {tournament.maxAttendees}</span>
+          <Separator className="my-4" />
+          <div className="flex justify-between items-center">
+             <div className="mt-4">
+                <div className="flex justify-between text-sm mb-1">
+                    <span className="font-medium">Participants</span>
+                    <span>{registeredPairs.length} / {tournament.maxAttendees}</span>
+                </div>
+                <Progress value={progressValue} />
             </div>
-            <Progress value={progressValue} />
+            {tournament.cost && (
+                <div className="flex items-center text-lg font-semibold">
+                    <Euro className="mr-2 h-5 w-5 text-muted-foreground" />
+                    <span>{tournament.cost} per player</span>
+                </div>
+            )}
           </div>
         </CardHeader>
       </Card>
@@ -762,5 +772,3 @@ function AddGuestPlayerForm({ onCancel, onGuestAdded }: { onCancel: () => void; 
     </Form>
   );
 }
-
-    

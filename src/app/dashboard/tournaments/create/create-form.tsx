@@ -32,6 +32,7 @@ import { es } from "date-fns/locale";
 import { useFirestore } from "@/firebase";
 import { addDoc, collection } from "firebase/firestore";
 import { useRouter } from "next/navigation";
+import { Textarea } from "@/components/ui/textarea";
 
 
 const formSchema = z.object({
@@ -43,6 +44,8 @@ const formSchema = z.object({
   startTime: z.string().regex(/^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$/, "Invalid time format."),
   endTime: z.string().regex(/^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$/, "Invalid time format."),
   maxAttendees: z.coerce.number().min(2, "Must have at least 2 pairs."),
+  cost: z.coerce.number().min(0, "Cost must be a positive number.").optional(),
+  policy: z.string().optional(),
 });
 
 export function CreateTournamentForm() {
@@ -59,6 +62,7 @@ export function CreateTournamentForm() {
       endTime: "22:00",
       maxAttendees: 16,
       skillCategory: "",
+      cost: 20,
     },
   });
 
@@ -278,7 +282,42 @@ export function CreateTournamentForm() {
                 </FormItem>
                 )}
             />
+             <FormField
+                control={form.control}
+                name="cost"
+                render={({ field }) => (
+                <FormItem>
+                    <FormLabel>Registration Cost (€)</FormLabel>
+                    <FormControl>
+                    <Input type="number" placeholder="20" {...field} />
+                    </FormControl>
+                    <FormDescription>Cost per player to enter.</FormDescription>
+                    <FormMessage />
+                </FormItem>
+                )}
+            />
         </div>
+        
+        <FormField
+            control={form.control}
+            name="policy"
+            render={({ field }) => (
+            <FormItem>
+                <FormLabel>Tournament Policy</FormLabel>
+                <FormControl>
+                    <Textarea
+                        placeholder="Detail the registration and cancellation policies here..."
+                        className="min-h-[120px]"
+                        {...field}
+                    />
+                </FormControl>
+                <FormDescription>
+                    This will be shown on the public registration page.
+                </FormDescription>
+                <FormMessage />
+            </FormItem>
+            )}
+        />
 
 
         <Button type="submit" className="w-full md:w-auto" disabled={isLoading}>

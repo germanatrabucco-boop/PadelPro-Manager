@@ -31,6 +31,8 @@ export type Tournament = {
   registeredPairs?: Pair[];
   allocatedCourtNames?: string[];
   fixture?: Match[];
+  cost?: number;
+  policy?: string;
 };
 
 export type Booking = {
@@ -64,5 +66,3 @@ export type Court = {
   location: string;
   features: string[];
 }
-
-    

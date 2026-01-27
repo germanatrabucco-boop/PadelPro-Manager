@@ -339,6 +339,14 @@
             "completed"
           ]
         },
+        "cost": {
+          "type": "number",
+          "description": "The cost to enter the tournament."
+        },
+        "policy": {
+          "type": "string",
+          "description": "Registration and cancellation policies for the tournament."
+        },
         "allocatedCourtNames": {
           "type": "array",
           "description": "Names of the courts allocated for the tournament.",
@@ -463,5 +471,3 @@
     }
   }
 }
-
-    
