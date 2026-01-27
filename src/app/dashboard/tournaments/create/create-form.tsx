@@ -63,6 +63,7 @@ export function CreateTournamentForm() {
       maxAttendees: 16,
       skillCategory: "",
       cost: 20,
+      policy: "",
     },
   });
 
