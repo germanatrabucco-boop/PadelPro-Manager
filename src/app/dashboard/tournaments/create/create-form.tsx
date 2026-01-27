@@ -28,7 +28,7 @@ import { useState } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { format } from "date-fns";
-import { es } from "date-fns/locale/es";
+import { es } from "date-fns/locale";
 import { useFirestore } from "@/firebase";
 import { addDoc, collection } from "firebase/firestore";
 import { useRouter } from "next/navigation";
@@ -37,7 +37,7 @@ import { useRouter } from "next/navigation";
 const formSchema = z.object({
   name: z.string().min(3, "Tournament name must be at least 3 characters."),
   genderCategory: z.string({ required_error: "Please select a gender category." }),
-  skillCategory: z.string({ required_error: "Please select a skill category." }),
+  skillCategory: z.string().min(1, "Skill category is required."),
   startDate: z.date({ required_error: "A start date is required." }),
   endDate: z.date({ required_error: "An end date is required." }),
   startTime: z.string().regex(/^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$/, "Invalid time format."),
@@ -58,6 +58,7 @@ export function CreateTournamentForm() {
       startTime: "09:00",
       endTime: "22:00",
       maxAttendees: 16,
+      skillCategory: "",
     },
   });
 
@@ -140,18 +141,12 @@ export function CreateTournamentForm() {
                 render={({ field }) => (
                 <FormItem>
                     <FormLabel>Skill Category</FormLabel>
-                    <Select onValueChange={field.onChange} defaultValue={field.value}>
-                    <FormControl>
-                        <SelectTrigger>
-                        <SelectValue placeholder="Select a category" />
-                        </SelectTrigger>
+                     <FormControl>
+                        <Input placeholder="e.g., C4 or C7/C8" {...field} />
                     </FormControl>
-                    <SelectContent>
-                       {Array.from({ length: 8 }, (_, i) => `C${i + 1}`).map(cat => (
-                        <SelectItem key={cat} value={cat}>{cat}</SelectItem>
-                      ))}
-                    </SelectContent>
-                    </Select>
+                     <FormDescription>
+                        Enter a single category (e.g., C4) or a combined one (e.g., C7/C8).
+                    </FormDescription>
                     <FormMessage />
                 </FormItem>
                 )}

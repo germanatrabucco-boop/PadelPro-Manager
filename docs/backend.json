@@ -315,17 +315,7 @@
         },
         "skillCategory": {
           "type": "string",
-          "description": "The skill category for the tournament.",
-          "enum": [
-            "C1",
-            "C2",
-            "C3",
-            "C4",
-            "C5",
-            "C6",
-            "C7",
-            "C8"
-          ]
+          "description": "The skill category for the tournament."
         },
         "startDate": {
           "type": "string",
