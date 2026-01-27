@@ -115,29 +115,33 @@ export default function CalendarPage() {
         <CardContent className="p-0">
           <div className="overflow-x-auto">
             <div className="grid min-w-max grid-cols-1 divide-y divide-border">
-              <div className="sticky top-0 z-10 grid grid-cols-[8rem_repeat(15,_minmax(0,_1fr))] bg-muted/50 font-semibold">
-                <div className="p-3">Court</div>
-                {timeSlots.map((time) => (
-                  <div key={time} className="p-3 text-center">
-                    {time}
+              <div className={`sticky top-0 z-10 grid grid-cols-[6rem_repeat(${courts.length},_minmax(150px,_1fr))] bg-muted/50 font-semibold`}>
+                <div className="p-3">Time</div>
+                {courts.map((court) => (
+                  <div key={court} className="p-3 text-center border-l border-border">
+                    {court}
                   </div>
                 ))}
               </div>
-              {courts.map((court) => (
+              {timeSlots.map((time) => (
                 <div
-                  key={court}
-                  className="grid grid-cols-[8rem_repeat(15,_minmax(0,_1fr))] items-stretch"
+                  key={time}
+                  className={`grid grid-cols-[6rem_repeat(${courts.length},_minmax(150px,_1fr))] items-stretch`}
                 >
-                  <div className="p-3 font-medium">{court}</div>
-                  {timeSlots.map((time) => {
+                  <div className="p-3 font-medium flex items-center">{time}</div>
+                  {courts.map((court) => {
                     const booking = getBooking(court, time);
                     return (
                       <div
                         key={`${court}-${time}`}
-                        className={`min-h-[60px] border-l border-border p-2 text-xs transition-colors cursor-pointer ${bookingColorClass(booking)} ${bookingTextColorClass(booking)}`}
+                        className={`min-h-[60px] border-l border-border p-2 text-xs transition-colors cursor-pointer flex items-center justify-center text-center ${bookingColorClass(
+                          booking
+                        )} ${bookingTextColorClass(booking)}`}
                       >
                         {booking || (
-                           <span className="opacity-50 group-hover:opacity-100">Available</span>
+                          <span className="opacity-50 group-hover:opacity-100">
+                            Available
+                          </span>
                         )}
                       </div>
                     );
