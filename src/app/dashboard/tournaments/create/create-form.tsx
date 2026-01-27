@@ -78,7 +78,6 @@ export function CreateTournamentForm() {
         startDate: format(values.startDate, 'yyyy-MM-dd'),
         endDate: format(values.endDate, 'yyyy-MM-dd'),
         status: 'open_for_registration',
-        currentAttendees: 0,
         registeredPairs: [],
         allocatedCourtNames: [],
       });

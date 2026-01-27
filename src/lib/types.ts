@@ -26,7 +26,6 @@ export type Tournament = {
   endTime: string;
   status: 'open_for_registration' | 'in_progress' | 'completed';
   maxAttendees: number;
-  currentAttendees: number;
   bannerImage?: string;
   registeredPairs?: Pair[];
   allocatedCourtNames?: string[];
