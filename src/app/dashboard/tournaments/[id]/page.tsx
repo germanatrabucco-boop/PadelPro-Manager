@@ -427,7 +427,7 @@ export default function TournamentDetailPage() {
   }
 
   const handlePublish = () => {
-    window.open(`/tournaments/${tournamentId}`, '_blank');
+    window.open(`/tournaments/${tournamentId}/fixture`, '_blank');
   };
   
   const handleShareRegistration = () => {
