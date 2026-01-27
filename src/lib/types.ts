@@ -36,10 +36,20 @@ export type Tournament = {
 
 export type Booking = {
   id: string;
-  court: string;
+  courtId: string;
+  courtName: string;
+  userId: string;
+  playerName: string;
+  date: string;
   time: string;
-  player: string;
-  status: 'Confirmed' | 'Pending';
+  duration: number;
+  type:
+    | 'Player Booking'
+    | 'Private Class'
+    | 'Monthly Subscription'
+    | 'Tournament'
+    | 'Maintenance';
+  status: 'Confirmed' | 'Pending Payment' | 'Cancelled';
 };
 
 // This represents the structure of the User document in Firestore

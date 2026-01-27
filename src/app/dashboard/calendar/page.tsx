@@ -1,14 +1,12 @@
 "use client";
-import React from "react";
+import React, { useState, useEffect } from "react";
 import {
   Card,
   CardContent,
   CardHeader,
-  CardTitle,
-  CardDescription,
 } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { ChevronLeft, ChevronRight, PlusCircle } from "lucide-react";
+import { ChevronLeft, ChevronRight, PlusCircle, Loader2 } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -18,42 +16,78 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useFirestore } from "@/firebase";
+import { collection, onSnapshot, doc, query, where } from "firebase/firestore";
+import type { Court, Booking } from "@/lib/types";
 
-const courts = ["Court 1", "Court 2", "Court 3", "Court 4 (Crystal)"];
+
 const timeSlots = Array.from({ length: 15 }, (_, i) => `${i + 8}:00`); // 8:00 to 22:00
 
-// Mock bookings
-const bookings = {
-  "Court 2": { "10:00": "Private Class", "19:00": "Monthly Subscription" },
-  "Court 4 (Crystal)": { "18:00": "Player Booking" },
-};
-
 export default function CalendarPage() {
-  const [selectedDate, setSelectedDate] = React.useState<Date>();
+  const firestore = useFirestore();
+  const [courts, setCourts] = useState<Court[]>([]);
+  const [bookings, setBookings] = useState<Booking[]>([]);
+  const [selectedDate, setSelectedDate] = useState(new Date());
+  const [isLoading, setIsLoading] = useState(true);
 
-  React.useEffect(() => {
-    setSelectedDate(new Date());
-  }, []);
+  useEffect(() => {
+    if (!firestore) return;
+    setIsLoading(true);
+    const clubRef = doc(firestore, 'clubs', 'main-club-data');
+    const unsubCourts = onSnapshot(clubRef, (docSnap) => {
+      if (docSnap.exists()) {
+        setCourts(docSnap.data().courts || []);
+      }
+    });
+    return () => unsubCourts();
+  }, [firestore]);
 
-  const getBooking = (court: string, time: string) => {
-    // @ts-ignore
-    return bookings[court]?.[time];
+  useEffect(() => {
+    if (!firestore) return;
+    
+    const formattedDate = selectedDate.toISOString().split('T')[0];
+    const bookingsQuery = query(collection(firestore, "bookings"), where("date", "==", formattedDate));
+    
+    const unsubBookings = onSnapshot(bookingsQuery, (snapshot) => {
+      const bookingsData = snapshot.docs.map(doc => ({
+        id: doc.id,
+        ...doc.data(),
+      } as Booking));
+      setBookings(bookingsData);
+      setIsLoading(false);
+    });
+
+    return () => unsubBookings();
+  }, [firestore, selectedDate]);
+
+
+  const getBooking = (courtName: string, time: string) => {
+    return bookings.find(b => b.courtName === courtName && b.time === time && b.status !== 'Cancelled');
   };
 
-  const bookingColorClass = (booking: string) => {
-    if (!booking) return "bg-green-100 dark:bg-green-900/30 hover:bg-green-200 dark:hover:bg-green-800/50";
-    if (booking === "Private Class") return "bg-blue-200 dark:bg-blue-900/50";
-    if (booking === "Monthly Subscription") return "bg-purple-200 dark:bg-purple-900/50";
-    return "bg-yellow-200 dark:bg-yellow-900/50";
+  const bookingColorClass = (bookingType?: string) => {
+    if (!bookingType) return "bg-green-100 dark:bg-green-900/30 hover:bg-green-200 dark:hover:bg-green-800/50";
+    if (bookingType === "Private Class") return "bg-blue-200 dark:bg-blue-900/50";
+    if (bookingType === "Monthly Subscription") return "bg-purple-200 dark:bg-purple-900/50";
+    if (bookingType === "Player Booking") return "bg-yellow-200 dark:bg-yellow-900/50";
+    return "bg-gray-200 dark:bg-gray-700";
   };
   
-  const bookingTextColorClass = (booking: string) => {
-    if (!booking) return "text-green-700 dark:text-green-300";
-    if (booking === "Private Class") return "text-blue-800 dark:text-blue-300";
-    if (booking === "Monthly Subscription") return "text-purple-800 dark:text-purple-300";
-    return "text-yellow-800 dark:text-yellow-300";
+  const bookingTextColorClass = (bookingType?: string) => {
+    if (!bookingType) return "text-green-700 dark:text-green-300";
+    if (bookingType === "Private Class") return "text-blue-800 dark:text-blue-300";
+    if (bookingType === "Monthly Subscription") return "text-purple-800 dark:text-purple-300";
+    if (bookingType === "Player Booking") return "text-yellow-800 dark:text-yellow-300";
+    return "text-gray-800 dark:text-gray-300";
   };
-
+  
+  const handleDateChange = (amount: number) => {
+    setSelectedDate(prevDate => {
+        const newDate = new Date(prevDate);
+        newDate.setDate(newDate.getDate() + amount);
+        return newDate;
+    });
+  };
 
   return (
     <div className="space-y-8">
@@ -64,22 +98,18 @@ export default function CalendarPage() {
         <CardHeader>
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-4">
-              <Button variant="outline" size="icon">
+              <Button variant="outline" size="icon" onClick={() => handleDateChange(-1)}>
                 <ChevronLeft className="h-4 w-4" />
               </Button>
               <h2 className="text-xl font-semibold">
-                {selectedDate ? (
-                  selectedDate.toLocaleDateString("en-US", {
+                {selectedDate.toLocaleDateString("en-US", {
                     weekday: "long",
                     year: "numeric",
                     month: "long",
                     day: "numeric",
-                  })
-                ) : (
-                  <span className="inline-block h-7 w-64 animate-pulse rounded-md bg-muted" />
-                )}
+                })}
               </h2>
-              <Button variant="outline" size="icon">
+              <Button variant="outline" size="icon" onClick={() => handleDateChange(1)}>
                 <ChevronRight className="h-4 w-4" />
               </Button>
             </div>
@@ -114,41 +144,52 @@ export default function CalendarPage() {
         </CardHeader>
         <CardContent className="p-0">
           <div className="overflow-x-auto">
-            <div className="grid min-w-max grid-cols-1 divide-y divide-border">
-              <div className={`sticky top-0 z-10 grid grid-cols-[6rem_repeat(${courts.length},_minmax(150px,_1fr))] bg-muted/50 font-semibold`}>
-                <div className="p-3">Time</div>
-                {courts.map((court) => (
-                  <div key={court} className="p-3 text-center border-l border-border">
-                    {court}
-                  </div>
-                ))}
-              </div>
-              {timeSlots.map((time) => (
-                <div
-                  key={time}
-                  className={`grid grid-cols-[6rem_repeat(${courts.length},_minmax(150px,_1fr))] items-stretch`}
-                >
-                  <div className="p-3 font-medium flex items-center">{time}</div>
-                  {courts.map((court) => {
-                    const booking = getBooking(court, time);
-                    return (
-                      <div
-                        key={`${court}-${time}`}
-                        className={`min-h-[60px] border-l border-border p-2 text-xs transition-colors cursor-pointer flex items-center justify-center text-center ${bookingColorClass(
-                          booking
-                        )} ${bookingTextColorClass(booking)}`}
-                      >
-                        {booking || (
-                          <span className="opacity-50 group-hover:opacity-100">
-                            Available
-                          </span>
-                        )}
-                      </div>
-                    );
-                  })}
+             {isLoading ? (
+                <div className="flex h-96 items-center justify-center">
+                    <Loader2 className="h-8 w-8 animate-spin text-primary" />
                 </div>
-              ))}
-            </div>
+            ) : (
+                <div className="grid min-w-max grid-cols-1 divide-y divide-border">
+                  <div className={`sticky top-0 z-10 grid bg-muted/50 font-semibold`} style={{gridTemplateColumns: `6rem repeat(${courts.length}, minmax(150px, 1fr))`}}>
+                    <div className="p-3">Time</div>
+                    {courts.map((court) => (
+                      <div key={court.name} className="p-3 text-center border-l border-border">
+                        {court.name}
+                      </div>
+                    ))}
+                  </div>
+                  {timeSlots.map((time) => (
+                    <div
+                      key={time}
+                      className={`grid items-stretch`}
+                      style={{gridTemplateColumns: `6rem repeat(${courts.length}, minmax(150px, 1fr))`}}
+                    >
+                      <div className="p-3 font-medium flex items-center">{time}</div>
+                      {courts.map((court) => {
+                        const booking = getBooking(court.name, time);
+                        const bookingType = booking?.type;
+                        const bookingPlayer = booking?.playerName;
+                        return (
+                          <div
+                            key={`${court.name}-${time}`}
+                            className={`min-h-[60px] border-l border-border p-2 text-xs transition-colors cursor-pointer flex flex-col items-center justify-center text-center ${bookingColorClass(
+                              bookingType
+                            )} ${bookingTextColorClass(bookingType)}`}
+                          >
+                            <span className="font-semibold">{bookingType}</span>
+                            {bookingPlayer && <span className="text-xs">{bookingPlayer}</span>}
+                            {!booking && (
+                              <span className="opacity-50 group-hover:opacity-100">
+                                Available
+                              </span>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ))}
+                </div>
+            )}
           </div>
         </CardContent>
       </Card>
