@@ -204,7 +204,7 @@ export default function TournamentDetailPage() {
         registeredPairs: registeredPairs,
         allocatedCourtNames: allocatedCourts,
       });
-       setTournament(prev => prev ? { ...prev, registeredPairs, allocatedCourtNames } : null);
+       setTournament(prev => prev ? { ...prev, registeredPairs, allocatedCourtNames: allocatedCourts } : null);
       toast({ title: 'Success', description: 'Tournament details saved.' });
     } catch(error) {
       console.error(error);
