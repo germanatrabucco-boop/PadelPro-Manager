@@ -18,7 +18,8 @@ export type Match = {
 export type Tournament = {
   id: string;
   name: string;
-  category: string;
+  genderCategory: string;
+  skillCategory: string;
   startDate: string;
   endDate: string;
   startTime: string;

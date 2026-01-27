@@ -419,7 +419,7 @@ export default function TournamentDetailPage() {
   }
 
   const handlePublish = () => {
-    window.open(`/tournaments/${tournamentId}/public`, '_blank');
+    window.open(`/tournaments/${tournamentId}`, '_blank');
   };
 
   if (isLoading || !tournament) {
@@ -451,7 +451,7 @@ export default function TournamentDetailPage() {
                 <Trophy className="h-7 w-7 text-primary" />
                 {tournament.name}
               </CardTitle>
-              <CardDescription className="mt-1">{tournament.category}</CardDescription>
+              <CardDescription className="mt-1">{`${tournament.genderCategory} - ${tournament.skillCategory}`}</CardDescription>
             </div>
              <div className="flex items-center gap-2">
                 <Badge variant={tournament.status === 'open_for_registration' ? 'default' : (tournament.status === 'in_progress' ? 'secondary' : 'outline')}>{tournament.status.replace(/_/g, ' ')}</Badge>

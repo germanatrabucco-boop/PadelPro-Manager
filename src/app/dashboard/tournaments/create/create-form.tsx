@@ -28,7 +28,7 @@ import { useState } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { format } from "date-fns";
-import { es } from "date-fns/locale";
+import { es } from "date-fns/locale/es";
 import { useFirestore } from "@/firebase";
 import { addDoc, collection } from "firebase/firestore";
 import { useRouter } from "next/navigation";
@@ -36,7 +36,8 @@ import { useRouter } from "next/navigation";
 
 const formSchema = z.object({
   name: z.string().min(3, "Tournament name must be at least 3 characters."),
-  category: z.string({ required_error: "Please select a category." }),
+  genderCategory: z.string({ required_error: "Please select a gender category." }),
+  skillCategory: z.string({ required_error: "Please select a skill category." }),
   startDate: z.date({ required_error: "A start date is required." }),
   endDate: z.date({ required_error: "An end date is required." }),
   startTime: z.string().regex(/^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$/, "Invalid time format."),
@@ -97,26 +98,48 @@ export function CreateTournamentForm() {
   return (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
+        <FormField
+            control={form.control}
+            name="name"
+            render={({ field }) => (
+            <FormItem>
+                <FormLabel>Tournament Name</FormLabel>
+                <FormControl>
+                <Input placeholder="e.g., Summer Padel Open" {...field} />
+                </FormControl>
+                <FormMessage />
+            </FormItem>
+            )}
+        />
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
             <FormField
                 control={form.control}
-                name="name"
+                name="genderCategory"
                 render={({ field }) => (
                 <FormItem>
-                    <FormLabel>Tournament Name</FormLabel>
+                    <FormLabel>Gender</FormLabel>
+                    <Select onValueChange={field.onChange} defaultValue={field.value}>
                     <FormControl>
-                    <Input placeholder="e.g., Summer Padel Open" {...field} />
+                        <SelectTrigger>
+                        <SelectValue placeholder="Select a gender" />
+                        </SelectTrigger>
                     </FormControl>
+                    <SelectContent>
+                        <SelectItem value="Mixto">Mixto</SelectItem>
+                        <SelectItem value="Hombre">Hombre</SelectItem>
+                        <SelectItem value="Damas">Damas</SelectItem>
+                    </SelectContent>
+                    </Select>
                     <FormMessage />
                 </FormItem>
                 )}
             />
             <FormField
                 control={form.control}
-                name="category"
+                name="skillCategory"
                 render={({ field }) => (
                 <FormItem>
-                    <FormLabel>Category</FormLabel>
+                    <FormLabel>Skill Category</FormLabel>
                     <Select onValueChange={field.onChange} defaultValue={field.value}>
                     <FormControl>
                         <SelectTrigger>
@@ -124,11 +147,9 @@ export function CreateTournamentForm() {
                         </SelectTrigger>
                     </FormControl>
                     <SelectContent>
-                        <SelectItem value="Suma 7">Suma 7</SelectItem>
-                        <SelectItem value="Damas B">Damas B</SelectItem>
-                        <SelectItem value="Caballeros A">Caballeros A</SelectItem>
-                        <SelectItem value="Mixto Open">Mixto Open</SelectItem>
-                        <SelectItem value="Principiante">Principiante</SelectItem>
+                       {Array.from({ length: 8 }, (_, i) => `C${i + 1}`).map(cat => (
+                        <SelectItem key={cat} value={cat}>{cat}</SelectItem>
+                      ))}
                     </SelectContent>
                     </Select>
                     <FormMessage />

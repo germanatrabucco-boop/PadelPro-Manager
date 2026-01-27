@@ -125,7 +125,7 @@ export default function TournamentsPage() {
                   <div className="flex items-start justify-between">
                     <div>
                       <CardTitle>{tournament.name}</CardTitle>
-                      <CardDescription>{tournament.category}</CardDescription>
+                      <CardDescription>{`${tournament.genderCategory} - ${tournament.skillCategory}`}</CardDescription>
                     </div>
                     {getStatusBadge(tournament.status)}
                   </div>
